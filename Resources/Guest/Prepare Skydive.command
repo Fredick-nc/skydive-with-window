@@ -26,8 +26,8 @@ echo "  2  Freefall (open source / 开源)"
 read "agent?1 / 2: "
 if [[ "$agent" == 2 ]]; then
   curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
-  echo "In Freefall choose Drive mode: the pointer here is its own, and Drive works with every app."
-  echo "在 Freefall 里选择 Drive 模式:这里的指针归它自己用,而且 Drive 对所有 App 都有效。"
+  echo "In Freefall choose Drive mode and share the whole screen: the pointer here is its own."
+  echo "在 Freefall 里选择 Drive 模式并共享整个屏幕:这里的指针归它自己用。"
 else
   open "https://chatgpt.com/download/"
   echo "Install ChatGPT from the page that just opened, then open Skydive."

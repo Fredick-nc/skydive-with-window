@@ -23,7 +23,7 @@ cd skydive-with-window && make run
 1. 点「创建桌面」。App 会从 Apple 下载并安装 macOS,只需一次。这期间可以最小化窗口,下载中断后能接着下。
 2. 双击画面接管,完成 macOS 自带的设置。
 3. 在这个桌面的访达里打开 `My Shared Files`,运行 `Prepare Skydive`。它会关掉这个桌面的休眠和锁屏,然后让你选择 Skydive 或 Freefall。
-4. 安装并登录你选的那个,允许它请求的权限。Freefall 请选 Drive 模式。
+4. 安装并登录你选的那个,允许它请求的权限。Freefall 请选 Drive 模式,并共享整个屏幕。
 5. 把任务交给它,然后切换到任意其他 App,控制权就自动交还了。
 
 ## 两种模式

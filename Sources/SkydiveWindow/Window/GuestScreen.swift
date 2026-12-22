@@ -4,7 +4,7 @@ import Virtualization
 ///
 /// The gate has to be here and not in the window: Virtualization.framework reads the keyboard with an event
 /// monitor, before the window gets to see it.
-class GuestScreen: VZVirtualMachineView {
+final class GuestScreen: VZVirtualMachineView {
     /// Hands control back, and is the one shortcut that never gets through. The menu takes control with it.
     static let controlShortcut = (key: "h", modifiers: NSEvent.ModifierFlags([.control, .option, .command]))
 

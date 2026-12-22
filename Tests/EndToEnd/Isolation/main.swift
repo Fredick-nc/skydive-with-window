@@ -111,25 +111,6 @@ struct Pointer {
     }
 }
 
-final class LoggedScreen: GuestScreen { // TEMPORARY
-    var counts: [String: Int] = [:]
-    func log(_ e: NSEvent, _ name: String = #function) {
-        let key = "\((window as! DesktopWindow).inputMode) \(name) type=\(e.type.rawValue)"
-        counts[key, default: 0] += 1
-        if counts[key] == 1 { print("DEBUG \(key) in window=\(e.window != nil)\n" + Thread.callStackSymbols.prefix(14).map { "DEBUG   " + $0 }.joined(separator: "\n")) }
-    }
-    override func mouseMoved(with e: NSEvent) { log(e); super.mouseMoved(with: e) }
-    override func mouseEntered(with e: NSEvent) { log(e); super.mouseEntered(with: e) }
-    override func mouseExited(with e: NSEvent) { log(e); super.mouseExited(with: e) }
-    override func cursorUpdate(with e: NSEvent) { log(e); super.cursorUpdate(with: e) }
-    override func mouseDown(with e: NSEvent) { log(e); super.mouseDown(with: e) }
-    override func mouseUp(with e: NSEvent) { log(e); super.mouseUp(with: e) }
-    override func flagsChanged(with e: NSEvent) { log(e); super.flagsChanged(with: e) }
-    override func keyDown(with e: NSEvent) { log(e); super.keyDown(with: e) }
-    override func performKeyEquivalent(with e: NSEvent) -> Bool { log(e); return super.performKeyEquivalent(with: e) }
-    override func updateTrackingAreas() { super.updateTrackingAreas(); print("DEBUG areas \(trackingAreas) subviews \(subviews.map { "\($0) \($0.frame) \($0.trackingAreas)" })") }
-}
-
 @MainActor
 func isolationHolds(guest: URL) async throws -> Bool {
     var failures = 0
@@ -139,7 +120,7 @@ func isolationHolds(guest: URL) async throws -> Bool {
     }
 
     let console = GuestConsole()
-    let screen = LoggedScreen(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    let screen = GuestScreen(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
     screen.virtualMachine = try await startMachine(guest: guest, console: console)
     let window = DesktopWindow(guestScreen: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
     window.contentView?.addSubview(screen)
@@ -197,12 +178,10 @@ func isolationHolds(guest: URL) async throws -> Bool {
     window.miniaturize(nil)
     try await wait(2)
     check(wasControlling && window.isMiniaturized && window.inputMode == .watching, "minimizing hands control back")
-    print("DEBUG mini=\(window.isMiniaturized) mode=\(window.inputMode)")
     let before = console.heartbeats
     try await wait(3)
     check(console.heartbeats - before >= 4, "minimized: the guest keeps working, \(console.heartbeats - before) heartbeats in 3 s")
 
-    print("DEBUG \(screen.counts)"); screen.updateTrackingAreas()
     return failures == 0
 }
 
