@@ -74,46 +74,52 @@ func usePointer(on window: NSWindow) {
     pumpEvents(for: 1)
 }
 
-var failures = 0
-func check(_ passed: Bool, _ what: String) {
-    print(passed ? "ok      \(what)" : "FAILED  \(what)")
-    if !passed { failures += 1 }
+@MainActor
+func isolationHolds(guest: URL) throws -> Bool {
+    var failures = 0
+    func check(_ passed: Bool, _ what: String) {
+        print(passed ? "ok      \(what)" : "FAILED  \(what)")
+        if !passed { failures += 1 }
+    }
+
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    app.finishLaunching()
+
+    let console = GuestConsole()
+    let machine = try makeMachine(guest: guest, console: console)
+    let screen = VZVirtualMachineView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    screen.virtualMachine = machine
+    let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
+    window.contentView?.addSubview(screen)
+    window.makeKeyAndOrderFront(nil)
+    app.activate()
+
+    machine.start { result in
+        if case .failure(let error) = result { print("could not start the guest: \(error)"); exit(2) }
+    }
+    pumpEvents(for: 90) { console.count("READY") > 0 }
+    guard console.count("READY") > 0 else { print("the guest did not boot"); exit(2) }
+
+    usePointer(on: window)
+    let whileWatching = console.count("INPUT")
+    check(whileWatching == 0, "watching: the pointer passing over the window reaches the guest \(whileWatching) times")
+
+    window.takeControl()
+    usePointer(on: window)
+    let whileControlling = console.count("INPUT") - whileWatching
+    check(whileControlling > 0, "controlling: the guest receives \(whileControlling) input events")
+
+    window.miniaturize(nil)
+    pumpEvents(for: 2)
+    let heartbeats = console.count("ALIVE")
+    pumpEvents(for: 3)
+    check(window.isMiniaturized && console.count("ALIVE") - heartbeats >= 4,
+          "minimized: the guest keeps working (\(console.count("ALIVE") - heartbeats) heartbeats in 3 s)")
+    check(window.inputMode == .watching, "minimized: control went back to the guest")
+
+    return failures == 0
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.regular)
-app.finishLaunching()
-
-let console = GuestConsole()
-let machine = try makeMachine(guest: URL(fileURLWithPath: CommandLine.arguments[1]), console: console)
-let screen = VZVirtualMachineView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
-screen.virtualMachine = machine
-let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
-window.contentView?.addSubview(screen)
-window.makeKeyAndOrderFront(nil)
-app.activate()
-
-machine.start { result in
-    if case .failure(let error) = result { print("could not start the guest: \(error)"); exit(2) }
-}
-pumpEvents(for: 90) { console.count("READY") > 0 }
-guard console.count("READY") > 0 else { print("the guest did not boot"); exit(2) }
-
-usePointer(on: window)
-let whileWatching = console.count("INPUT")
-check(whileWatching == 0, "watching: the pointer passing over the window reaches the guest \(whileWatching) times")
-
-window.takeControl()
-usePointer(on: window)
-let whileControlling = console.count("INPUT") - whileWatching
-check(whileControlling > 0, "controlling: the guest receives \(whileControlling) input events")
-
-window.miniaturize(nil)
-pumpEvents(for: 2)
-let heartbeats = console.count("ALIVE")
-pumpEvents(for: 3)
-check(window.isMiniaturized && console.count("ALIVE") - heartbeats >= 4,
-      "minimized: the guest keeps working (\(console.count("ALIVE") - heartbeats) heartbeats in 3 s)")
-check(window.inputMode == .watching, "minimized: control went back to the guest")
-
-exit(failures == 0 ? 0 : 1)
+let holds = try MainActor.assumeIsolated { try isolationHolds(guest: URL(fileURLWithPath: CommandLine.arguments[1])) }
+exit(holds ? 0 : 1)
