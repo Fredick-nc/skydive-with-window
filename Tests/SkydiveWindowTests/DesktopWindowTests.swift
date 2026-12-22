@@ -86,7 +86,8 @@ final class DesktopWindowTests: XCTestCase {
 
     func testMinimizingHandsBack() {
         window.takeControl()
-        window.miniaturize(nil)
+        // Really minimizing takes a run loop. Tests/EndToEnd/Isolation does it.
+        NotificationCenter.default.post(name: NSWindow.willMiniaturizeNotification, object: window)
         XCTAssertEqual(window.inputMode, .watching)
     }
 

@@ -41,6 +41,9 @@ struct StatusPane: View {
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
                 .disabled(!host.hasEnoughDisk)
+            Text(L("Downloads macOS from Apple once, more than 10 GB."))
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 
