@@ -1,0 +1,44 @@
+import AppKit
+
+/// The few moments that need a decision or an explanation.
+@MainActor
+enum Dialogs {
+    static func showSetupGuide() {
+        let steps = [
+            L("Double-click the screen to take control, then follow macOS's own setup."),
+            L("In Finder, open My Shared Files and run Prepare Skydive. It keeps this desktop awake."),
+            L("Install ChatGPT, sign in, open Skydive and allow the permissions it asks for."),
+            L("Give Skydive its task, then hand back: switch to any other app and carry on with your work."),
+        ]
+        let alert = NSAlert()
+        alert.messageText = L("Set up Skydive on its desktop")
+        alert.informativeText = steps.enumerated().map { "\($0 + 1). \($1)" }.joined(separator: "\n\n")
+        alert.runModal()
+    }
+
+    static func confirmForceOff() -> Bool {
+        confirm(L("Turn the desktop off by force?"),
+                L("Unsaved work on it is lost. If it still responds, use Shut Down in its Apple menu instead."),
+                action: L("Turn Off"))
+    }
+
+    static func confirmQuitWhileCreating() -> Bool {
+        confirm(L("Stop creating the desktop?"), L("The download continues from here next time."), action: L("Stop and Quit"))
+    }
+
+    static func confirmQuitWithoutSaving(_ error: Error) -> Bool {
+        confirm(L("The desktop could not be saved"),
+                L("Quitting now turns it off by force. Reason: %@", error.localizedDescription),
+                action: L("Turn Off and Quit"))
+    }
+
+    private static func confirm(_ message: String, _ details: String, action: String) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = message
+        alert.informativeText = details
+        alert.addButton(withTitle: L("Cancel"))
+        alert.addButton(withTitle: action).hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+}

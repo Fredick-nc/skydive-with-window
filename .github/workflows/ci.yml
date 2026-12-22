@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        env:
+          LIVE_POINTER_TESTS: "1"
+        run: swift test
+      - name: Build the app
+        run: make app
+      - name: Check the bundle
+        run: |
+          app="build/Skydive Window.app"
+          plutil -lint "$app/Contents/Info.plist" "$app"/Contents/Resources/zh-Hans.lproj/*.strings
+          codesign --verify --strict "$app"
+          codesign -d --entitlements - "$app" 2>&1 | grep -q com.apple.security.virtualization
+          zsh -n "$app/Contents/Resources/Prepare Skydive.command"
+      - name: Package
+        run: ditto -c -k --keepParent "build/Skydive Window.app" SkydiveWindow.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkydiveWindow
+          path: SkydiveWindow.zip

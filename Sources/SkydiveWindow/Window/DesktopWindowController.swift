@@ -1,0 +1,133 @@
+import AppKit
+import Combine
+import DesktopCore
+import SwiftUI
+import Virtualization
+
+/// Shows the desktop while it runs and the status pane otherwise, and makes the input mode visible.
+@MainActor
+final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
+    /// Room around the guest screen for the mode border, and for grabbing the window edge to resize.
+    private static let margin: CGFloat = 4
+
+    private let session: DesktopSession
+    private let guestView = VZVirtualMachineView()
+    private let desktopWindow: DesktopWindow
+    private let statusPane: NSView
+    private let controlItem = NSToolbarItem(itemIdentifier: .control)
+    private var phaseObservation: AnyCancellable?
+
+    init(session: DesktopSession) {
+        self.session = session
+        statusPane = NSHostingView(rootView: StatusPane(session: session))
+        desktopWindow = DesktopWindow(guestView: guestView, contentRect: NSRect(x: 0, y: 0, width: 1120, height: 700))
+        super.init(window: desktopWindow)
+        configureWindow()
+        configureContent()
+        phaseObservation = session.$phase.sink { [weak self] phase in self?.show(phase) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    var inputMode: InputMode { desktopWindow.inputMode }
+
+    func toggleControl() {
+        if inputMode == .watching {
+            show()
+            desktopWindow.takeControl()
+        } else {
+            desktopWindow.releaseControl()
+        }
+    }
+
+    /// Brings the window back from the Dock or from being closed.
+    func show() {
+        NSApp.activate()
+        desktopWindow.deminiaturize(nil)
+        desktopWindow.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Setup
+
+    private func configureWindow() {
+        desktopWindow.title = L("Skydive's Desktop")
+        desktopWindow.contentAspectRatio = NSSize(width: 16, height: 10)
+        desktopWindow.contentMinSize = NSSize(width: 640, height: 400)
+        desktopWindow.collectionBehavior = .fullScreenPrimary
+        desktopWindow.delegate = self
+        desktopWindow.center()
+        desktopWindow.setFrameAutosaveName("Desktop")
+        desktopWindow.onControlRequest = { [weak self] in self?.desktopWindow.takeControl() }
+        desktopWindow.onInputModeChange = { [weak self] _ in self?.showInputMode() }
+
+        let toolbar = NSToolbar(identifier: "Desktop")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconAndLabel
+        desktopWindow.toolbar = toolbar
+        controlItem.target = self
+        controlItem.action = #selector(controlItemClicked)
+    }
+
+    private func configureContent() {
+        guard let content = desktopWindow.contentView else { return }
+        content.wantsLayer = true
+        for (view, margin) in [(guestView, Self.margin), (statusPane, 0)] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: margin),
+                view.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -margin),
+                view.topAnchor.constraint(equalTo: content.topAnchor, constant: margin),
+                view.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -margin),
+            ])
+        }
+    }
+
+    // MARK: Showing state
+
+    private func show(_ phase: DesktopPhase) {
+        let isRunning = phase == .running
+        guestView.virtualMachine = isRunning ? session.machine?.virtualMachine : nil
+        guestView.isHidden = !isRunning
+        statusPane.isHidden = isRunning
+        controlItem.isEnabled = isRunning
+        if !isRunning { desktopWindow.releaseControl() }
+        showInputMode()
+    }
+
+    private func showInputMode() {
+        let isControlling = inputMode == .controlling
+        guestView.capturesSystemKeys = isControlling
+        desktopWindow.contentView?.layer?.backgroundColor = (isControlling ? NSColor.controlAccentColor : .windowBackgroundColor).cgColor
+        controlItem.label = isControlling ? L("Hand Back") : L("Take Control")
+        controlItem.image = NSImage(
+            systemSymbolName: isControlling ? "eye" : "cursorarrow.click", accessibilityDescription: controlItem.label)
+        desktopWindow.subtitle = guestView.isHidden ? "" : isControlling
+            ? L("You are in control. Click outside to hand back.") : L("Watching. Double-click to take control.")
+    }
+
+    @objc private func controlItemClicked() { toggleControl() }
+
+    // MARK: Delegates
+
+    /// Closing only hides: the agent keeps working and the menu bar icon brings the window back.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender.orderOut(nil)
+        return false
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .control] }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
+
+    func toolbar(
+        _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? {
+        identifier == .control ? controlItem : nil
+    }
+}
+
+extension NSToolbarItem.Identifier {
+    fileprivate static let control = NSToolbarItem.Identifier("control")
+}

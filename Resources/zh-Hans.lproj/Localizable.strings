@@ -1,0 +1,64 @@
+/* Window */
+"Skydive's Desktop" = "Skydive 的桌面";
+"Take Control" = "接管";
+"Hand Back" = "交还";
+"Watching. Double-click to take control." = "旁观中,双击画面即可接管";
+"You are in control. Click outside to hand back." = "你正在操作,点击其他窗口即交还";
+
+/* Status pane */
+"Give Skydive a desktop of its own" = "给 Skydive 一个自己的桌面";
+"Skydive gets a second Mac inside this window, with its own mouse and keyboard. Yours stay yours." = "Skydive 会在这个窗口里拥有第二台 Mac,有自己的鼠标和键盘。你的鼠标键盘始终归你。";
+"%@ of free disk space" = "%@ 可用磁盘空间";
+"%@ available" = "当前可用 %@";
+"%@ of memory recommended" = "建议 %@ 内存";
+"this Mac has %@" = "这台 Mac 有 %@";
+"Let the desktop hear the microphone, for voice commands" = "允许这个桌面使用麦克风(用于语音指令)";
+"Create Desktop" = "创建桌面";
+"Creating the desktop" = "正在创建桌面";
+"This happens once. You can minimize the window and carry on with your work." = "只需要创建一次。你可以最小化窗口,继续做自己的事。";
+"Looking for the right version of macOS…" = "正在查找合适的 macOS 版本…";
+"Downloading macOS from Apple: %@ of %@" = "正在从 Apple 下载 macOS:%@ / %@";
+"Installing macOS: %d%%" = "正在安装 macOS:%d%%";
+"Cancel" = "取消";
+"The desktop is off" = "桌面已关机";
+"Turn On" = "开机";
+"Starting the desktop…" = "正在启动桌面…";
+"Saving the desktop…" = "正在保存桌面…";
+"Something went wrong" = "出错了";
+"Try Again" = "重试";
+"This version of macOS cannot run the desktop. Update macOS and try again." = "当前的 macOS 版本无法运行这个桌面,请更新 macOS 后重试。";
+"Apple's server answered with an error (%d). Try again later." = "Apple 的服务器返回了错误(%d),请稍后重试。";
+
+/* Menus */
+"Desktop" = "桌面";
+"Window" = "窗口";
+"About Skydive Window" = "关于 Skydive Window";
+"Hide" = "隐藏";
+"Quit" = "退出";
+"Minimize" = "最小化";
+"Close" = "关闭";
+"Show Window" = "显示窗口";
+"Open Shared Folder" = "打开共享文件夹";
+"First-Time Setup…" = "首次设置步骤…";
+"Microphone" = "麦克风";
+"Can be changed after shutting the desktop down from its Apple menu." = "在这个桌面的苹果菜单里关机后才能更改。";
+"Turn Off by Force…" = "强制关机…";
+"No desktop yet" = "还没有创建桌面";
+"Running on its own" = "运行中,与你互不干扰";
+"Running, you are in control" = "运行中,你正在操作";
+
+/* Dialogs */
+"Set up Skydive on its desktop" = "在它的桌面上设置 Skydive";
+"Double-click the screen to take control, then follow macOS's own setup." = "双击画面接管,按提示完成 macOS 自带的设置。";
+"In Finder, open My Shared Files and run Prepare Skydive. It keeps this desktop awake." = "在访达里打开 My Shared Files,运行 Prepare Skydive,让这个桌面不休眠、不锁屏。";
+"Install ChatGPT, sign in, open Skydive and allow the permissions it asks for." = "安装 ChatGPT 并登录,打开 Skydive,允许它请求的权限。";
+"Give Skydive its task, then hand back: switch to any other app and carry on with your work." = "把任务交给 Skydive,然后交还控制:切换到任意其他 App,继续做你自己的事。";
+"Turn the desktop off by force?" = "强制关闭这个桌面?";
+"Unsaved work on it is lost. If it still responds, use Shut Down in its Apple menu instead." = "其中未保存的内容会丢失。如果它还有响应,请改用它苹果菜单里的「关机」。";
+"Turn Off" = "强制关机";
+"Stop creating the desktop?" = "停止创建桌面?";
+"The download continues from here next time." = "下次会从当前进度继续下载。";
+"Stop and Quit" = "停止并退出";
+"The desktop could not be saved" = "无法保存这个桌面";
+"Quitting now turns it off by force. Reason: %@" = "现在退出会强制关机。原因:%@";
+"Turn Off and Quit" = "强制关机并退出";
