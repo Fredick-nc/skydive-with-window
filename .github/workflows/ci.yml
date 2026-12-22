@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7 # v7 is the first that can check out this repository: it uses SHA-256 object ids
       - name: Test
         env:
           LIVE_POINTER_TESTS: "1"
@@ -29,7 +29,7 @@ jobs:
           zsh -n "$app/Contents/Resources/Prepare Skydive.command"
       - name: Package
         run: ditto -c -k --keepParent "build/Skydive Window.app" SkydiveWindow.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: SkydiveWindow
           path: SkydiveWindow.zip
