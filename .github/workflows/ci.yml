@@ -9,16 +9,17 @@ permissions:
   contents: read
 
 jobs:
-  mac:
+  app:
+    name: Test and build the app
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7 # v7 is the first that can check out this repository: it uses SHA-256 object ids
+      - uses: actions/checkout@v7 # needs 6.0.3 or later: this repository uses SHA-256 object ids
       - name: Test
         env:
           LIVE_POINTER_TESTS: "1"
         run: swift test
-      - name: Build the app
+      - name: Build
         run: make app
       - name: Check the bundle
         run: |
@@ -33,3 +34,29 @@ jobs:
         with:
           name: SkydiveWindow
           path: SkydiveWindow.zip
+
+  guest:
+    name: Build the test guest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -qq && mkdir guest && Tests/EndToEnd/guest/build.sh guest
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guest
+          path: guest
+          retention-days: 1
+
+  isolation:
+    name: Prove the two pointers are separate
+    needs: guest
+    runs-on: macos-26-intel # Apple silicon runners cannot run virtual machines
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: guest
+          path: guest
+      - run: Tests/EndToEnd/run.sh guest

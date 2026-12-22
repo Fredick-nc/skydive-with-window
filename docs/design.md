@@ -1,0 +1,67 @@
+# 设计说明
+
+## 问题出在哪里
+
+macOS 的每个图形会话只有一个 WindowServer,也就只有**一个系统指针**和一个键盘焦点。Skydive 观察并操作的正是你所在的这个会话,所以冲突是双向的:
+
+- 它移动指针时,你的鼠标跟着跑。
+- 你移动鼠标时,它把这当成「用户要接管」而停下。
+
+Skydive 是闭源的,指针怎么移动、何时让位都写在它自己的程序里,没有公开的开关。因此能改的不是 Skydive,而是**它所在的会话**。
+
+### 关于 Freefall
+
+[Freefall](https://github.com/walidboulanouar/freefall) 是功能相近的独立开源项目,并不是 Skydive 底层框架的开源版本。它的代码仍然很有参考价值,因为它必须解决同一个问题(以下基于提交 `67d3757`):
+
+| Freefall 的模式 | 事件送到哪里 | 系统指针 |
+|---|---|---|
+| Drive | `CGEvent.post(tap: .cghidEventTap)`,系统输入流 | 被移动 |
+| Background | 先用辅助功能 API,不行再用 `CGEvent.postToPid` 送给单个进程 | 不动 |
+
+- 见 `EventPoster.swift` 的 `deliver` 和 `Executor.swift`。
+- 「用户优先」由 `Safety.swift` 的 `InputArbiter` 实现:0.25 秒内出现 3 次非自身的指针移动,就算用户接管。Skydive 公开描述的行为与此一致,但它的内部实现没有验证过。
+
+## 方案比较
+
+| 方案 | 能用于闭源的 Skydive | 指针隔离 | 最小化后继续 | 代价 |
+|---|---|---|---|---|
+| 按进程投递事件(Freefall Background) | 否,必须由智能体自己这样发送 | 是 | 是 | 部分 App 不响应后台事件 |
+| 虚拟显示器或另一个「空间」 | 是 | **否**,仍是同一个指针 | 是 | 使用私有 API |
+| 第二个用户 + 屏幕共享连回本机 | 是 | 是 | 是 | 要改系统设置、建账户,系统自带客户端不支持连接自己 |
+| 注入或修改 ChatGPT | 是 | 不确定 | 不确定 | 破坏签名,每次更新都可能失效 |
+| **窗口里的 macOS 虚拟机(采用)** | **是** | **是**,独立的 WindowServer | **是** | 内存和磁盘 |
+
+虚拟机是唯一一个既不用改 Skydive、又能彻底隔离,还正好表现为「一个可以最小化的桌面窗口」的方案。它只用 Apple 的公开框架 Virtualization.framework。
+
+VirtualBuddy、UTM、Tart 等通用虚拟机工具也能运行 macOS。这个项目多做的是面向智能体的部分:默认旁观、离开窗口自动交还、固定分辨率,以及关闭客体的休眠和锁屏。
+
+## 关键决定
+
+**输入隔离放在 `DesktopWindow.sendEvent`。** 虚拟机的指针和你的指针已经分开,但虚拟机窗口会把你在它上面的鼠标移动转发进去,这同样会让 Skydive 停下。AppKit 交给视图的事件(包括跟踪区域的鼠标移动)都先经过 `sendEvent`,所以旁观模式只在这一处丢弃事件。
+
+**离开窗口就回到旁观。** 接管是需要主动做的事,交还不应该靠记性。
+
+**分辨率固定为 1920×1200,窗口只负责缩放。** 如果调整窗口会改变客体分辨率,屏幕上的按钮就会在 Skydive 点击的途中移位。
+
+**退出即挂起。** macOS 客体收到关机请求只会弹出确认框,不会自己关机。把会话存到磁盘既不丢工作,也不用等。存档只在与磁盘状态一致时有效,因此恢复后立即删除,并且写完整之后才改名生效。
+
+## 模块
+
+```text
+Sources/
+├── DesktopCore/      规则和文件布局,只依赖 Foundation
+│   ├── DesktopPhase    桌面的状态,界面由它决定
+│   ├── HardwarePlan    分多少 CPU 和内存,Mac 够不够用
+│   ├── DesktopBundle   磁盘上的文件,以及安装、存档何时算完整
+│   └── SharedFolder    两个桌面共用的文件夹
+├── DesktopVM/        唯一接触 Virtualization.framework 的模块
+│   ├── DesktopInstaller、RestoreImageDownloader    创建一次
+│   └── DesktopMachine、MachineConfiguration        启动、挂起、恢复
+└── SkydiveWindow/    AppKit 应用
+    ├── Session/        状态的唯一持有者,连接界面与虚拟机
+    ├── Window/         窗口、输入隔离、状态页
+    └── Menus/          菜单与对话框
+Resources/Guest/      在客体桌面里运行的准备脚本
+```
+
+依赖只有一个方向:`SkydiveWindow → DesktopVM → DesktopCore`。

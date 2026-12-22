@@ -1,0 +1,18 @@
+#!/bin/busybox sh
+# Stands in for the agent's desktop: prints one line per input event it receives, and a heartbeat.
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t devtmpfs dev /dev
+exec >/dev/hvc0 2>&1
+
+for module in $(cat /modules/order); do insmod "/modules/$module"; done
+until [ "$(grep -c '^P: Phys=usb-' /proc/bus/input/devices)" -ge 2 ]; do sleep 0.2; done
+
+for device in /dev/input/event*; do
+  # 24 bytes is one struct input_event.
+  (while dd bs=24 count=1 of=/dev/null 2>/dev/null; do echo INPUT; done) <"$device" &
+done
+sleep 1
+echo READY
+while :; do echo ALIVE; sleep 0.5; done
