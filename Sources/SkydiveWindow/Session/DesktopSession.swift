@@ -36,7 +36,8 @@ final class DesktopSession: ObservableObject {
     }
 
     func create(microphone: Bool) {
-        guard creation == nil else { return }
+        // Creating starts from an empty disk, so it must never run over a desktop that already exists.
+        guard creation == nil, !bundle.isCreated else { return }
         phase = .creating(.findingImage)
         beginActivity()
         creation = Task {

@@ -49,11 +49,19 @@ func makeMachine(guest: URL, console: GuestConsole) throws -> VZVirtualMachine {
     return VZVirtualMachine(configuration: configuration)
 }
 
+@MainActor var seen: [UInt: Int] = [:]
+@MainActor func debug(_ label: String, _ window: NSWindow) {
+    print("DEBUG \(label): canPost=\(CGPreflightPostEventAccess()) active=\(NSApp.isActive) key=\(window.isKeyWindow) visible=\(window.occlusionState.contains(.visible)) pointer=\(NSEvent.mouseLocation) frame=\(window.frame) under=\(NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)) mine=\(window.windowNumber) events=\(seen) first=\(String(describing: window.firstResponder))")
+    for w in (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? [] { print("DEBUG   window", w["kCGWindowOwnerName"] ?? "", w["kCGWindowLayer"] ?? "", w["kCGWindowBounds"] ?? "", w["kCGWindowName"] ?? "") }
+    seen = [:]
+}
+
 @MainActor
 func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) {
     let end = Date(timeIntervalSinceNow: seconds)
     while !done(), Date() < end {
         if let event = NSApp.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.05), inMode: .default, dequeue: true) {
+            seen[event.type.rawValue, default: 0] += 1
             NSApp.sendEvent(event)
         }
     }
@@ -102,11 +110,13 @@ func isolationHolds(guest: URL) throws -> Bool {
     guard console.count("READY") > 0 else { print("the guest did not boot"); exit(2) }
 
     usePointer(on: window)
+    debug("watching", window)
     let whileWatching = console.count("INPUT")
     check(whileWatching == 0, "watching: the pointer passing over the window reaches the guest \(whileWatching) times")
 
     window.takeControl()
     usePointer(on: window)
+    debug("controlling", window)
     let whileControlling = console.count("INPUT") - whileWatching
     check(whileControlling > 0, "controlling: the guest receives \(whileControlling) input events")
 

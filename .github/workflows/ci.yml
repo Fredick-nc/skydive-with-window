@@ -63,4 +63,6 @@ jobs:
         with:
           name: guest
           path: guest
-      - run: Tests/EndToEnd/run.sh guest
+      - run: (sleep 45; screencapture -x shot.png) & Tests/EndToEnd/run.sh guest
+      - if: always()
+        run: sips -Z 1000 -s format jpeg -s formatOptions 50 shot.png --out shot.jpg >/dev/null && base64 -b 200 -i shot.jpg | sed 's/^/IMG /'
