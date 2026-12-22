@@ -11,7 +11,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let margin: CGFloat = 4
 
     private let session: DesktopSession
-    private let guestView = VZVirtualMachineView()
+    private let guestView = GuestScreen()
     private let desktopWindow: DesktopWindow
     private let statusPane: NSView
     private let controlItem = NSToolbarItem(itemIdentifier: .control)

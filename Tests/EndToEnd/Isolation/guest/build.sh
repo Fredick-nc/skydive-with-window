@@ -15,11 +15,14 @@ mkdir -p initrd/bin initrd/dev initrd/proc initrd/modules
 cp "$(find unpacked -path '*bin/busybox')" initrd/bin/busybox
 cp "$here/init" initrd/init
 chmod +x initrd/init
-for module in hid hid-generic usbhid xhci-pci-renesas xhci-pci; do
-  file="$(find unpacked -name "$module.ko*")"
-  [ -n "$file" ] || continue # built into this kernel
-  case "$file" in *.zst) zstd -dq "$file" -o "initrd/modules/$module.ko" ;; *) cp "$file" initrd/modules/ ;; esac
-  echo "$module.ko" >>initrd/modules/order
+# The keyboard and the pointer, and the display: without a picture the view does not pass the pointer on.
+depmod -b unpacked "$kernel"
+for module in xhci-pci usbhid hid-generic virtio-gpu; do
+  modprobe -d unpacked -S "$kernel" --show-depends "$module"
+done | awk '$1 == "insmod" && !seen[$2]++ { print $2 }' | while read -r file; do
+  name="$(basename "$file" .zst)"
+  zstd -dq "$file" -o "initrd/modules/$name"
+  echo "$name" >>initrd/modules/order
 done
 
 (cd initrd && find . | cpio -o -H newc --quiet) | gzip >"$output/initrd"

@@ -69,8 +69,12 @@ func wait(_ seconds: TimeInterval, until done: () -> Bool = { false }) async thr
     while !done(), Date() < end { try await Task.sleep(for: .milliseconds(20)) }
 }
 
-func pressShift(_ isDown: Bool) {
-    CGEvent(keyboardEventSource: nil, virtualKey: 56, keyDown: isDown)?.post(tap: .cghidEventTap)
+enum Key: CGKeyCode {
+    case a = 0, shift = 56
+
+    func press(_ isDown: Bool) {
+        CGEvent(keyboardEventSource: nil, virtualKey: rawValue, keyDown: isDown)?.post(tap: .cghidEventTap)
+    }
 }
 
 /// The Mac's own pointer, moved the way a hand on the mouse would.
@@ -105,7 +109,7 @@ struct Pointer {
     }
 }
 
-final class LoggedScreen: VZVirtualMachineView { // TEMPORARY
+final class LoggedScreen: GuestScreen { // TEMPORARY
     var counts: [String: Int] = [:]
     func log(_ e: NSEvent, _ name: String = #function) {
         let key = "\((window as! DesktopWindow).inputMode) \(name) type=\(e.type.rawValue)"
@@ -119,7 +123,7 @@ final class LoggedScreen: VZVirtualMachineView { // TEMPORARY
     override func mouseDown(with e: NSEvent) { log(e); super.mouseDown(with: e) }
     override func mouseUp(with e: NSEvent) { log(e); super.mouseUp(with: e) }
     override func flagsChanged(with e: NSEvent) { log(e); super.flagsChanged(with: e) }
-    override func updateTrackingAreas() { super.updateTrackingAreas(); print("DEBUG areas \(trackingAreas)") }
+    override func updateTrackingAreas() { super.updateTrackingAreas(); print("DEBUG areas \(trackingAreas) subviews \(subviews.map { "\($0) \($0.trackingAreas)" })") }
 }
 
 @MainActor
@@ -151,32 +155,44 @@ func isolationHolds(guest: URL) async throws -> Bool {
         return console.inputEvents - before
     }
 
-    var events = try await eventsReachingGuest { try await pointer.crossWindow(); try await pointer.click() }
+    func useMouseAndKeyboard() async throws {
+        try await pointer.crossWindow()
+        try await pointer.click()
+        Key.a.press(true)
+        Key.a.press(false)
+    }
+
+    var events = try await eventsReachingGuest(from: useMouseAndKeyboard)
     check(events == 0, "watching: \(events) input events reach the guest")
 
     try await pointer.click(times: 2)
     check(window.inputMode == .controlling && window.isKeyWindow, "a double-click takes control")
-    events = try await eventsReachingGuest { try await pointer.crossWindow(); try await pointer.click() }
-    check(events > 0, "controlling: \(events) input events reach the guest")
+    events = try await eventsReachingGuest { try await pointer.crossWindow() }
+    check(events > 0, "controlling: \(events) pointer events reach the guest")
 
-    events = try await eventsReachingGuest { pressShift(true) }
-    check(events > 0, "controlling: \(events) keyboard events reach the guest")
-    events = try await eventsReachingGuest { window.releaseControl() }
-    check(events > 0, "a key held while handing back is released in the guest")
-    pressShift(false)
+    // A held key repeats until it is released.
+    Key.shift.press(true)
+    events = try await eventsReachingGuest {}
+    check(events > 0, "controlling: a held key repeats, \(events) events reach the guest")
+    window.releaseControl()
+    try await wait(1)
+    events = try await eventsReachingGuest {}
+    check(events == 0, "handing back lets go of the key, \(events) events reach the guest")
+    Key.shift.press(false)
 
-    events = try await eventsReachingGuest { try await pointer.crossWindow(); try await pointer.click() }
+    events = try await eventsReachingGuest(from: useMouseAndKeyboard)
     check(events == 0, "watching again: \(events) input events reach the guest")
 
     try await pointer.click(times: 2)
     window.miniaturize(nil)
     try await wait(2)
     check(window.isMiniaturized && window.inputMode == .watching, "minimizing hands control back")
+    print("DEBUG mini=\(window.isMiniaturized) mode=\(window.inputMode)")
     let before = console.heartbeats
     try await wait(3)
     check(console.heartbeats - before >= 4, "minimized: the guest keeps working, \(console.heartbeats - before) heartbeats in 3 s")
 
-    print("DEBUG \(screen.counts)")
+    print("DEBUG \(screen.counts)"); screen.updateTrackingAreas()
     return failures == 0
 }
 

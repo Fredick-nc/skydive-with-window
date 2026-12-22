@@ -8,6 +8,13 @@ enum InputMode {
     case controlling
 }
 
+/// The view that shows the other computer's screen.
+@MainActor
+protocol GuestView: NSView {
+    /// Lets go of every key the person still holds down over there.
+    func releaseKeys()
+}
+
 /// A window whose content is another computer's screen.
 ///
 /// Skydive stops as soon as the pointer moves on its desktop, so a hand passing over this window would
@@ -19,14 +26,14 @@ class DesktopWindow: NSWindow {
 
     /// Where the guest screen belongs in the window. It fills this area.
     let guestArea: NSView
-    private let guestView: NSView
+    private let guestView: any GuestView
     private(set) var inputMode = InputMode.watching
     private var takesControlOnceKey = false
     var onInputModeChange: ((InputMode) -> Void)?
     /// The person double-clicked the screen they were only watching.
     var onControlRequest: (() -> Void)?
 
-    init(guestView: NSView, contentRect: NSRect) {
+    init(guestView: any GuestView, contentRect: NSRect) {
         self.guestView = guestView
         let area = GuestArea(frame: guestView.frame)
         guestArea = area
@@ -54,6 +61,7 @@ class DesktopWindow: NSWindow {
 
     func releaseControl() {
         takesControlOnceKey = false
+        guestView.releaseKeys()
         setInputMode(.watching)
         makeFirstResponder(nil)
     }

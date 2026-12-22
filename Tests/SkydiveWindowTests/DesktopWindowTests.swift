@@ -3,8 +3,11 @@ import XCTest
 @testable import SkydiveWindow
 
 /// Stands in for the agent's desktop: listens to the pointer everywhere, always, and records what arrives.
-private final class ProbeScreen: NSView {
+private final class ProbeScreen: NSView, GuestView {
     var received: [NSEvent.EventType] = []
+    var keyReleases = 0
+
+    func releaseKeys() { keyReleases += 1 }
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -113,6 +116,7 @@ final class DesktopWindowTests: XCTestCase {
         window.resignKey()
         XCTAssertEqual(window.inputMode, .watching)
         XCTAssertFalse(window.firstResponder === probe)
+        XCTAssertEqual(probe.keyReleases, 1, "keys still held must not stay down over there")
     }
 
     func testControlWaitsUntilTheWindowIsKey() {
