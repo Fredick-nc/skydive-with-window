@@ -72,10 +72,10 @@ func wait(_ seconds: TimeInterval, until done: () -> Bool = { false }) async thr
 enum Key: CGKeyCode {
     case a = 0, h = 4, command = 55, shift = 56, option = 58, control = 59
 
-    func press(_ isDown: Bool, flags: CGEventFlags = []) {
-        let event = CGEvent(keyboardEventSource: nil, virtualKey: rawValue, keyDown: isDown)
-        event?.flags = flags
-        event?.post(tap: .cghidEventTap)
+    @MainActor
+    func press(_ isDown: Bool) async throws {
+        CGEvent(keyboardEventSource: nil, virtualKey: rawValue, keyDown: isDown)?.post(tap: .cghidEventTap)
+        try await wait(0.05) // the next key carries the modifiers held by then
     }
 }
 
@@ -141,7 +141,7 @@ func isolationHolds(guest: URL) async throws -> Bool {
     let console = GuestConsole()
     let screen = LoggedScreen(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
     screen.virtualMachine = try await startMachine(guest: guest, console: console)
-    let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
+    let window = DesktopWindow(guestScreen: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
     window.contentView?.addSubview(screen)
     window.onControlRequest = { window.takeControl() }
     window.makeKeyAndOrderFront(nil)
@@ -162,8 +162,8 @@ func isolationHolds(guest: URL) async throws -> Bool {
     func useMouseAndKeyboard() async throws {
         try await pointer.crossWindow()
         try await pointer.click()
-        Key.a.press(true)
-        Key.a.press(false)
+        try await Key.a.press(true)
+        try await Key.a.press(false)
     }
 
     var events = try await eventsReachingGuest(from: useMouseAndKeyboard)
@@ -174,26 +174,20 @@ func isolationHolds(guest: URL) async throws -> Bool {
     events = try await eventsReachingGuest { try await pointer.crossWindow() }
     check(events > 0, "controlling: \(events) pointer events reach the guest")
 
-    let shortcut: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand]
-    Key.control.press(true, flags: .maskControl)
-    Key.option.press(true, flags: [.maskControl, .maskAlternate])
-    Key.command.press(true, flags: shortcut)
-    Key.h.press(true, flags: shortcut)
-    Key.h.press(false, flags: shortcut)
-    try await wait(1)
+    for key in [Key.control, .option, .command, .h] { try await key.press(true) }
+    for key in [Key.h, .command, .option, .control] { try await key.press(false) }
     check(window.inputMode == .watching, "the shortcut hands control back")
-    for key in [Key.command, .option, .control] { key.press(false) }
 
     window.takeControl()
     // A held key repeats until it is released.
-    Key.shift.press(true, flags: .maskShift)
+    try await Key.shift.press(true)
     events = try await eventsReachingGuest {}
     check(events > 0, "controlling: a held key repeats, \(events) events reach the guest")
     window.releaseControl()
     try await wait(1)
     events = try await eventsReachingGuest {}
     check(events == 0, "handing back lets go of the key, \(events) events reach the guest")
-    Key.shift.press(false)
+    try await Key.shift.press(false)
 
     events = try await eventsReachingGuest(from: useMouseAndKeyboard)
     check(events == 0, "watching again: \(events) input events reach the guest")

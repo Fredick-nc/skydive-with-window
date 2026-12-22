@@ -25,8 +25,8 @@ final class DesktopMenu: NSObject, NSMenuDelegate {
         let microphone = item(L("Microphone"), #selector(toggleMicrophone), enabled: session.canChangeMicrophone)
         microphone.state = session.microphone ? .on : .off
         let control = item(window.inputMode == .controlling ? L("Hand Back") : L("Take Control"), #selector(toggleControl), enabled: isRunning)
-        control.keyEquivalent = DesktopWindow.controlShortcut.key
-        control.keyEquivalentModifierMask = DesktopWindow.controlShortcut.modifiers
+        control.keyEquivalent = GuestScreen.controlShortcut.key
+        control.keyEquivalentModifierMask = GuestScreen.controlShortcut.modifiers
         microphone.toolTip = L("Can be changed after shutting the desktop down from its Apple menu.")
         menu.items = [
             item(status, nil, enabled: false),

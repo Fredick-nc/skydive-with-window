@@ -11,7 +11,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let margin: CGFloat = 4
 
     private let session: DesktopSession
-    private let guestView = GuestScreen()
+    private let guestScreen = GuestScreen()
     private let desktopWindow: DesktopWindow
     private let statusPane: NSView
     private let controlItem = NSToolbarItem(itemIdentifier: .control)
@@ -20,7 +20,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     init(session: DesktopSession) {
         self.session = session
         statusPane = NSHostingView(rootView: StatusPane(session: session))
-        desktopWindow = DesktopWindow(guestView: guestView, contentRect: NSRect(x: 0, y: 0, width: 1120, height: 700))
+        desktopWindow = DesktopWindow(guestScreen: guestScreen, contentRect: NSRect(x: 0, y: 0, width: 1120, height: 700))
         super.init(window: desktopWindow)
         configureWindow()
         configureContent()
@@ -76,7 +76,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func configureContent() {
         guard let content = desktopWindow.contentView else { return }
         content.wantsLayer = true
-        for (view, margin) in [(guestView, Self.margin), (statusPane, 0)] {
+        for (view, margin) in [(guestScreen, Self.margin), (statusPane, 0)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
             NSLayoutConstraint.activate([
@@ -92,8 +92,8 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func show(_ phase: DesktopPhase) {
         let isRunning = phase == .running
-        guestView.virtualMachine = isRunning ? session.machine?.virtualMachine : nil
-        guestView.isHidden = !isRunning
+        guestScreen.virtualMachine = isRunning ? session.machine?.virtualMachine : nil
+        guestScreen.isHidden = !isRunning
         statusPane.isHidden = isRunning
         controlItem.isEnabled = isRunning
         if !isRunning { desktopWindow.releaseControl() }
@@ -106,7 +106,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         controlItem.label = isControlling ? L("Hand Back") : L("Take Control")
         controlItem.image = NSImage(
             systemSymbolName: isControlling ? "eye" : "cursorarrow.click", accessibilityDescription: controlItem.label)
-        desktopWindow.subtitle = guestView.isHidden ? "" : isControlling
+        desktopWindow.subtitle = guestScreen.isHidden ? "" : isControlling
             ? L("You are in control. Click outside or press ⌃⌥⌘H to hand back.") : L("Watching. Double-click to take control.")
     }
 

@@ -2,15 +2,6 @@ import AppKit
 import XCTest
 @testable import SkydiveWindow
 
-/// Stands in for the agent's desktop. What really gets through to it is measured by Tests/EndToEnd/Isolation.
-private final class ProbeScreen: NSView, GuestView {
-    var acceptsInput = false
-    var keys: [String?] = []
-
-    override var acceptsFirstResponder: Bool { true }
-    override func keyDown(with event: NSEvent) { keys.append(event.characters) }
-}
-
 /// Test processes rarely get to the front, so being key is simulated.
 private final class KeyableWindow: DesktopWindow {
     var isKey = true
@@ -19,14 +10,14 @@ private final class KeyableWindow: DesktopWindow {
 
 @MainActor
 final class DesktopWindowTests: XCTestCase {
-    private var probe: ProbeScreen!
+    private var screen: GuestScreen!
     private var window: KeyableWindow!
 
     override func setUp() async throws {
         NSApplication.shared.setActivationPolicy(.regular)
-        probe = ProbeScreen(frame: NSRect(x: 0, y: 0, width: 400, height: 250))
-        window = KeyableWindow(guestView: probe, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
-        window.contentView?.addSubview(probe)
+        screen = GuestScreen(frame: NSRect(x: 0, y: 0, width: 400, height: 250))
+        window = KeyableWindow(guestScreen: screen, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
+        window.contentView?.addSubview(screen)
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -57,14 +48,15 @@ final class DesktopWindowTests: XCTestCase {
         window.sendEvent(mouse(.leftMouseUp, at: point, clicks: clicks))
     }
 
-    func testTheGateIsOpenOnlyWhileControlling() {
-        XCTAssertFalse(probe.acceptsInput)
+    func testTheScreenIsOutOfReachUnlessControlling() {
+        XCTAssertNil(screen.hitTest(onScreen))
+        XCTAssertFalse(screen.acceptsFirstResponder)
         window.takeControl()
-        XCTAssertTrue(probe.acceptsInput)
-        XCTAssertTrue(window.firstResponder === probe)
+        XCTAssertNotNil(screen.hitTest(onScreen))
+        XCTAssertTrue(window.firstResponder === screen)
         window.releaseControl()
-        XCTAssertFalse(probe.acceptsInput)
-        XCTAssertFalse(window.firstResponder === probe)
+        XCTAssertNil(screen.hitTest(onScreen))
+        XCTAssertFalse(window.firstResponder === screen)
     }
 
     func testDoubleClickOnTheScreenAsksForControl() {
@@ -98,19 +90,17 @@ final class DesktopWindowTests: XCTestCase {
         XCTAssertEqual(window.inputMode, .watching)
     }
 
-    func testShortcutsGoToTheDesktopBeingControlledExceptTheOneThatHandsBack() {
+    func testShortcutsGoToTheDesktopWhileControllingExceptTheOneThatHandsBack() {
         XCTAssertFalse(window.performKeyEquivalent(with: key("q", .command)))
-        XCTAssertEqual(probe.keys, [])
         window.takeControl()
         XCTAssertTrue(window.performKeyEquivalent(with: key("q", .command)))
-        XCTAssertEqual(probe.keys, ["q"])
+        XCTAssertEqual(window.inputMode, .controlling)
         XCTAssertTrue(window.performKeyEquivalent(with: key("h", [.control, .option, .command])))
-        XCTAssertEqual(probe.keys, ["q"])
         XCTAssertEqual(window.inputMode, .watching)
     }
 
     func testNothingToControlWhileTheScreenIsHidden() {
-        probe.isHidden = true
+        screen.isHidden = true
         window.takeControl()
         XCTAssertEqual(window.inputMode, .watching)
     }

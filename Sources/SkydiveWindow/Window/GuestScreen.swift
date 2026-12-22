@@ -2,13 +2,17 @@ import Virtualization
 
 /// The desktop's screen, and the gate in front of it.
 ///
-/// The gate has to be here and not in the window: Virtualization.framework reads the keyboard before the window
-/// gets to see it, and AppKit hands pointer movements straight to the view that tracks them.
-class GuestScreen: VZVirtualMachineView, GuestView {
+/// The gate has to be here and not in the window: Virtualization.framework reads the keyboard with an event
+/// monitor, before the window gets to see it.
+class GuestScreen: VZVirtualMachineView {
+    /// Hands control back, and is the one shortcut that never gets through. The menu takes control with it.
+    static let controlShortcut = (key: "h", modifiers: NSEvent.ModifierFlags([.control, .option, .command]))
+
     private static let capsLock: UInt16 = 57
     private var pressedKeys: Set<UInt16> = []
     private var usedModifiers: Set<UInt16> = []
 
+    /// Whether the person's mouse and keyboard reach the desktop.
     var acceptsInput = false {
         didSet {
             capturesSystemKeys = acceptsInput
@@ -30,12 +34,19 @@ class GuestScreen: VZVirtualMachineView, GuestView {
 
     // MARK: Keyboard
 
+    /// While controlling, shortcuts such as ⌘Q belong to the desktop on screen, not to this app's menu.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        acceptsInput && super.performKeyEquivalent(with: event)
+        guard acceptsInput else { return false }
+        keyDown(with: event)
+        return true
     }
 
     override func keyDown(with event: NSEvent) {
         guard acceptsInput else { return }
+        if isControlShortcut(event) {
+            window?.tryToPerform(#selector(DesktopWindow.releaseControl), with: nil)
+            return
+        }
         pressedKeys.insert(event.keyCode)
         super.keyDown(with: event)
     }
@@ -51,6 +62,11 @@ class GuestScreen: VZVirtualMachineView, GuestView {
         // Caps Lock is not held but switched.
         if event.keyCode != Self.capsLock { usedModifiers.insert(event.keyCode) }
         super.flagsChanged(with: event)
+    }
+
+    private func isControlShortcut(_ event: NSEvent) -> Bool {
+        event.charactersIgnoringModifiers?.lowercased() == Self.controlShortcut.key
+            && event.modifierFlags.intersection([.control, .option, .command, .shift]) == Self.controlShortcut.modifiers
     }
 
     /// Keys still held when control ends are released over there. The agent would go on typing with them down.
