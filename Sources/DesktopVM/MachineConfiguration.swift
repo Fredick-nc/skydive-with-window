@@ -21,13 +21,17 @@ enum MachineConfiguration {
             VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(url: bundle.disk, readOnly: false))
         ]
         configuration.networkDevices = [try network(macAddress: manifest.macAddress)]
+        addDevices(to: configuration, microphone: manifest.microphone, sharedFolder: sharedFolder)
+        try configuration.validate()
+        return configuration
+    }
+
+    static func addDevices(to configuration: VZVirtualMachineConfiguration, microphone: Bool, sharedFolder: SharedFolder) {
         configuration.graphicsDevices = [display()]
         configuration.keyboards = [VZMacKeyboardConfiguration()]
         configuration.pointingDevices = [VZMacTrackpadConfiguration()]
-        configuration.audioDevices = [sound(microphone: manifest.microphone)]
+        configuration.audioDevices = [sound(microphone: microphone)]
         configuration.directorySharingDevices = [share(sharedFolder)]
-        try configuration.validate()
-        return configuration
     }
 
     private static func platform(bundle: DesktopBundle, manifest: MachineManifest) throws -> VZMacPlatformConfiguration {

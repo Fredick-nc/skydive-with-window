@@ -14,6 +14,7 @@ let package = Package(
         // The AppKit app: window, input gate, menus.
         .executableTarget(name: "SkydiveWindow", dependencies: ["DesktopCore", "DesktopVM"], swiftSettings: settings),
         .testTarget(name: "DesktopCoreTests", dependencies: ["DesktopCore"], swiftSettings: settings),
+        .testTarget(name: "DesktopVMTests", dependencies: ["DesktopVM"], swiftSettings: settings),
         .testTarget(name: "SkydiveWindowTests", dependencies: ["SkydiveWindow"], swiftSettings: settings),
     ]
 )
