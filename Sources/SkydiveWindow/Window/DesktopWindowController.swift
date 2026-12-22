@@ -59,7 +59,10 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         desktopWindow.center()
         desktopWindow.setFrameAutosaveName("Desktop")
         desktopWindow.onControlRequest = { [weak self] in self?.desktopWindow.takeControl() }
-        desktopWindow.onInputModeChange = { [weak self] _ in self?.showInputMode() }
+        desktopWindow.onInputModeChange = { [weak self] _ in
+            self?.showInputMode()
+            self?.announceInputMode()
+        }
 
         let toolbar = NSToolbar(identifier: "Desktop")
         toolbar.delegate = self
@@ -106,6 +109,13 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
             systemSymbolName: isControlling ? "eye" : "cursorarrow.click", accessibilityDescription: controlItem.label)
         desktopWindow.subtitle = guestView.isHidden ? "" : isControlling
             ? L("You are in control. Click outside or press ⌃⌥⌘H to hand back.") : L("Watching. Double-click to take control.")
+    }
+
+    /// The border and the subtitle change silently for someone who listens to the screen.
+    private func announceInputMode() {
+        NSAccessibility.post(element: desktopWindow, notification: .announcementRequested, userInfo: [
+            .announcement: desktopWindow.subtitle, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 
     @objc private func controlItemClicked() { toggleControl() }

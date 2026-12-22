@@ -74,7 +74,7 @@ struct StatusPane: View {
 
     private func header(_ symbol: String, _ title: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 44)).foregroundStyle(.tint)
+            Image(systemName: symbol).font(.system(size: 44)).foregroundStyle(.tint).accessibilityHidden(true)
             Text(title).font(.title2.bold())
         }
     }
@@ -85,6 +85,7 @@ struct StatusPane: View {
         } icon: {
             Image(systemName: isMet ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(isMet ? .green : .orange)
+                .accessibilityLabel(isMet ? L("Met") : L("Not met"))
         }
     }
 

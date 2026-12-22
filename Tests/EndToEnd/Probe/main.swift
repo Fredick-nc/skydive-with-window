@@ -12,6 +12,7 @@ MainActor.assumeIsolated {
     NSEvent.addLocalMonitorForEvents(matching: .appKitDefined) { say("appKit \($0.subtype.rawValue)"); return $0 }
     let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 640, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
     @MainActor func state(_ s: String) { say("\(s): active=\(app.isActive) key=\(window.isKeyWindow) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-")") }
+    say("session \(CGSessionCopyCurrentDictionary() as Any)")
     Task { @MainActor in
         window.makeKeyAndOrderFront(nil)
         app.activate()

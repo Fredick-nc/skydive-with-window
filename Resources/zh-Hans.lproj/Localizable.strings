@@ -29,6 +29,9 @@
 "This version of macOS cannot run the desktop. Update macOS and try again." = "当前的 macOS 版本无法运行这个桌面,请更新 macOS 后重试。";
 "Apple's server answered with an error (%d). Try again later." = "Apple 的服务器返回了错误(%d),请稍后重试。";
 
+"Met" = "满足";
+"Not met" = "不满足";
+
 /* Menus */
 "Desktop" = "桌面";
 "Window" = "窗口";
@@ -51,13 +54,13 @@
 "Set up Skydive on its desktop" = "在它的桌面上设置 Skydive";
 "Double-click the screen to take control, then follow macOS's own setup." = "双击画面接管,按提示完成 macOS 自带的设置。";
 "In Finder, open My Shared Files and run Prepare Skydive. It keeps this desktop awake." = "在访达里打开 My Shared Files,运行 Prepare Skydive,让这个桌面不休眠、不锁屏。";
-"Install ChatGPT, sign in, open Skydive and allow the permissions it asks for." = "安装 ChatGPT 并登录,打开 Skydive,允许它请求的权限。";
-"Give Skydive its task, then hand back: switch to any other app and carry on with your work." = "把任务交给 Skydive,然后交还控制:切换到任意其他 App,继续做你自己的事。";
+"The script then offers Skydive or Freefall. Install it, sign in and allow the permissions it asks for." = "脚本会让你选择 Skydive 或 Freefall。安装并登录,然后允许它请求的权限。";
+"Give the agent its task, then hand back: switch to any other app and carry on with your work." = "把任务交给它,然后交还控制:切换到任意其他 App,继续做你自己的事。";
 "Turn the desktop off by force?" = "强制关闭这个桌面?";
 "Unsaved work on it is lost. If it still responds, use Shut Down in its Apple menu instead." = "其中未保存的内容会丢失。如果它还有响应,请改用它苹果菜单里的「关机」。";
 "Turn Off" = "强制关机";
 "Stop creating the desktop?" = "停止创建桌面?";
-"The download continues from here next time." = "下次会从当前进度继续下载。";
+"What has been downloaded is kept for next time." = "已下载的部分会保留到下次。";
 "Stop and Quit" = "停止并退出";
 "The desktop could not be saved" = "无法保存这个桌面";
 "Quitting now turns it off by force. Reason: %@" = "现在退出会强制关机。原因:%@";
