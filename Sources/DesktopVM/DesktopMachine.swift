@@ -45,11 +45,13 @@ public final class DesktopMachine: NSObject, @preconcurrency VZVirtualMachineDel
     /// Writes the whole session to disk and turns the machine off. If saving fails the desktop keeps running.
     public func suspend() async throws {
         try configuration.validateSaveRestoreSupport()
+        try bundle.discardUnfinishedSession()
         try await virtualMachine.pause()
         do {
             try await virtualMachine.saveMachineStateTo(url: bundle.unfinishedSession)
             try bundle.commitSession()
         } catch {
+            try? bundle.discardUnfinishedSession()
             try await virtualMachine.resume()
             throw error
         }

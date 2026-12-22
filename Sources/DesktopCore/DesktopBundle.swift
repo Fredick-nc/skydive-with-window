@@ -64,6 +64,9 @@ public struct DesktopBundle: Sendable {
     /// The session to pick up from, if the desktop was suspended.
     public var sessionToRestore: URL? { exists(savedSession) ? savedSession : nil }
 
+    /// Clears what an interrupted save left behind.
+    public func discardUnfinishedSession() throws { try remove(unfinishedSession) }
+
     public func commitSession() throws {
         try discardSession()
         try FileManager.default.moveItem(at: unfinishedSession, to: savedSession)

@@ -19,7 +19,17 @@ defaults -currentHost write com.apple.screensaver idleTime -int 0
 echo "Never locking the screen / 关闭自动锁屏 (asks for the password again / 再输入一次密码)"
 sysadminctl -screenLock off -password -
 
-echo "Opening the ChatGPT download page / 打开 ChatGPT 下载页"
-open "https://chatgpt.com/download/"
-
-echo "Done / 完成"
+echo
+echo "Which agent will work here? / 让谁在这里工作?"
+echo "  1  Skydive (ChatGPT)"
+echo "  2  Freefall (open source / 开源)"
+read "agent?1 / 2: "
+if [[ "$agent" == 2 ]]; then
+  curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
+  echo "In Freefall choose Drive mode: the pointer here is its own, and Drive works with every app."
+  echo "在 Freefall 里选择 Drive 模式:这里的指针归它自己用,而且 Drive 对所有 App 都有效。"
+else
+  open "https://chatgpt.com/download/"
+  echo "Install ChatGPT from the page that just opened, then open Skydive."
+  echo "从刚打开的网页安装 ChatGPT,然后打开 Skydive。"
+fi

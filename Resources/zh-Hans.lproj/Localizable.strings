@@ -3,7 +3,7 @@
 "Take Control" = "接管";
 "Hand Back" = "交还";
 "Watching. Double-click to take control." = "旁观中,双击画面即可接管";
-"You are in control. Click outside to hand back." = "你正在操作,点击其他窗口即交还";
+"You are in control. Click outside or press ⌃⌥⌘H to hand back." = "你正在操作,点击其他窗口或按 ⌃⌥⌘H 即交还";
 
 /* Status pane */
 "Give Skydive a desktop of its own" = "给 Skydive 一个自己的桌面";

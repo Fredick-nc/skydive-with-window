@@ -80,3 +80,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: Tests/EndToEnd/Freefall/run.sh
+
+  probe:
+    runs-on: macos-26-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: Tests/EndToEnd/Probe/run.sh

@@ -22,7 +22,7 @@ public struct DesktopInstaller {
         try await downloadImageIfNeeded(onStage: onStage)
 
         onStage(.installing(fraction: 0))
-        let image = try await VZMacOSRestoreImage.image(from: bundle.restoreImage)
+        let image = try await loadImage()
         guard let requirements = image.mostFeaturefulSupportedConfiguration else { throw DesktopError.unsupportedMachine }
         let manifest = makeManifest(for: requirements)
         try createStorage(for: requirements.hardwareModel)
@@ -38,6 +38,16 @@ public struct DesktopInstaller {
             Task { @MainActor in onStage(.downloading(received: received, total: total)) }
         }
         try await downloader.download(from: latest.url)
+    }
+
+    private func loadImage() async throws -> VZMacOSRestoreImage {
+        do {
+            return try await VZMacOSRestoreImage.image(from: bundle.restoreImage)
+        } catch {
+            // Damaged. Kept, it would make every further try fail the same way.
+            try? FileManager.default.removeItem(at: bundle.restoreImage)
+            throw error
+        }
     }
 
     private func makeManifest(for requirements: VZMacOSConfigurationRequirements) -> MachineManifest {

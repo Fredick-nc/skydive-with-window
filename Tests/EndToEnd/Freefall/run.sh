@@ -21,12 +21,16 @@ swiftc -o mouse "$here/mouse.swift"
 
 client=freefall/app/build/freefall-client
 trap 'kill $(jobs -p) 2>/dev/null; pkill -x FixtureApp' EXIT
+await() { # await <text> <file>
+  for _ in $(seq 60); do grep -q "$1" "$2" && return; sleep 0.5; done
+  echo "FAILED  no \"$1\" in $2"; tail -40 ./*.log; exit 1
+}
 python/bin/freefall serve --port 8765 --provider fake:scripted --decider local >brain.log 2>&1 &
 open -n freefall/app/build/FixtureApp.app
-sleep 4
+await listening brain.log
 $client connect --brain ws://127.0.0.1:8765 --mode drive --drive-consent --target-app FixtureApp --capture app \
   --confirm yes >client.log 2>&1 &
-sleep 5
+await 'frame seq' client.log
 
 field="$($client locate --app FixtureApp --id search-field --in-app-frame)"
 button="$($client locate --app FixtureApp --id search-button --in-app-frame)"

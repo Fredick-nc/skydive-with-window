@@ -65,6 +65,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         toolbar.delegate = self
         toolbar.displayMode = .iconAndLabel
         desktopWindow.toolbar = toolbar
+        controlItem.autovalidates = false // the phase decides, see show(_:)
         controlItem.target = self
         controlItem.action = #selector(controlItemClicked)
     }
@@ -104,7 +105,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         controlItem.image = NSImage(
             systemSymbolName: isControlling ? "eye" : "cursorarrow.click", accessibilityDescription: controlItem.label)
         desktopWindow.subtitle = guestView.isHidden ? "" : isControlling
-            ? L("You are in control. Click outside to hand back.") : L("Watching. Double-click to take control.")
+            ? L("You are in control. Click outside or press ⌃⌥⌘H to hand back.") : L("Watching. Double-click to take control.")
     }
 
     @objc private func controlItemClicked() { toggleControl() }

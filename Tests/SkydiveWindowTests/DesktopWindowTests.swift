@@ -26,15 +26,21 @@ private final class ProbeScreen: NSView {
     override func keyDown(with event: NSEvent) { received.append(event.type) }
 }
 
+/// Test processes rarely get to the front, so being key is simulated.
+private final class KeyableWindow: DesktopWindow {
+    var isKey = true
+    override var isKeyWindow: Bool { isKey }
+}
+
 @MainActor
 final class DesktopWindowTests: XCTestCase {
     private var probe: ProbeScreen!
-    private var window: DesktopWindow!
+    private var window: KeyableWindow!
 
     override func setUp() async throws {
         NSApplication.shared.setActivationPolicy(.regular)
         probe = ProbeScreen(frame: NSRect(x: 0, y: 0, width: 400, height: 250))
-        window = DesktopWindow(guestView: probe, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
+        window = KeyableWindow(guestView: probe, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
         window.contentView?.addSubview(probe)
         window.makeKeyAndOrderFront(nil)
     }
@@ -104,6 +110,21 @@ final class DesktopWindowTests: XCTestCase {
         window.resignKey()
         XCTAssertEqual(window.inputMode, .watching)
         XCTAssertFalse(window.firstResponder === probe)
+    }
+
+    func testControlWaitsUntilTheWindowIsKey() {
+        window.isKey = false
+        window.takeControl()
+        XCTAssertEqual(window.inputMode, .watching)
+        window.isKey = true
+        window.becomeKey()
+        XCTAssertEqual(window.inputMode, .controlling)
+    }
+
+    func testOneShortcutIsLeftForHandingBack() {
+        window.takeControl()
+        XCTAssertFalse(window.performKeyEquivalent(with: key("h", [.control, .option, .command])))
+        XCTAssertEqual(probe.received, [])
     }
 
     func testNothingToControlWhileTheScreenIsHidden() {

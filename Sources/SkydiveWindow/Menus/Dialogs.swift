@@ -13,7 +13,7 @@ enum Dialogs {
         let alert = NSAlert()
         alert.messageText = L("Set up Skydive on its desktop")
         alert.informativeText = steps.enumerated().map { "\($0 + 1). \($1)" }.joined(separator: "\n\n")
-        alert.runModal()
+        run(alert)
     }
 
     static func confirmForceOff() -> Bool {
@@ -39,6 +39,13 @@ enum Dialogs {
         alert.informativeText = details
         alert.addButton(withTitle: L("Cancel"))
         alert.addButton(withTitle: action).hasDestructiveAction = true
-        return alert.runModal() == .alertSecondButtonReturn
+        return run(alert) == .alertSecondButtonReturn
+    }
+
+    /// Menu bar commands arrive while another app is in front, and its windows would cover the alert.
+    @discardableResult
+    private static func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        NSApp.activate()
+        return alert.runModal()
     }
 }

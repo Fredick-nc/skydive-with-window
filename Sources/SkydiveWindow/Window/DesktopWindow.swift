@@ -13,9 +13,13 @@ enum InputMode {
 /// Skydive stops as soon as the pointer moves on its desktop, so a hand passing over this window would
 /// interrupt it. Every event AppKit delivers to a view passes `sendEvent` first, tracking areas included,
 /// which makes this the one place where the two desktops are kept apart.
-final class DesktopWindow: NSWindow {
+class DesktopWindow: NSWindow {
+    /// Takes control and hands it back. While controlling, the one shortcut the desktop on screen does not get.
+    static let controlShortcut = (key: "h", modifiers: NSEvent.ModifierFlags([.control, .option, .command]))
+
     private let guestView: NSView
     private(set) var inputMode = InputMode.watching
+    private var takesControlOnceKey = false
     var onInputModeChange: ((InputMode) -> Void)?
     /// The person double-clicked the screen they were only watching.
     var onControlRequest: (() -> Void)?
@@ -28,13 +32,20 @@ final class DesktopWindow: NSWindow {
         isReleasedWhenClosed = false
     }
 
+    /// Control ends when the window stops being key, so it only starts once the window is.
     func takeControl() {
         guard isGuestVisible else { return }
+        guard isKeyWindow else {
+            takesControlOnceKey = true
+            return makeKeyAndOrderFront(nil)
+        }
+        takesControlOnceKey = false
         setInputMode(.controlling)
         makeFirstResponder(guestView)
     }
 
     func releaseControl() {
+        takesControlOnceKey = false
         setInputMode(.watching)
         makeFirstResponder(nil)
     }
@@ -43,6 +54,11 @@ final class DesktopWindow: NSWindow {
         guard mode != inputMode else { return }
         inputMode = mode
         onInputModeChange?(mode)
+    }
+
+    override func becomeKey() {
+        super.becomeKey()
+        if takesControlOnceKey { takeControl() }
     }
 
     /// Turning to another app, another window or minimizing hands the desktop back to the agent.
@@ -67,11 +83,18 @@ final class DesktopWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // The guest screen would take the shortcut if asked, so while watching nobody asks it.
         guard inputMode == .controlling else { return isGuestVisible ? false : super.performKeyEquivalent(with: event) }
+        // Left to the menu, which hands back.
+        if isControlShortcut(event) { return false }
         if !super.performKeyEquivalent(with: event) { guestView.keyDown(with: event) }
         return true
     }
 
     private var isGuestVisible: Bool { !guestView.isHiddenOrHasHiddenAncestor }
+
+    private func isControlShortcut(_ event: NSEvent) -> Bool {
+        event.charactersIgnoringModifiers?.lowercased() == Self.controlShortcut.key
+            && event.modifierFlags.intersection([.control, .option, .command, .shift]) == Self.controlShortcut.modifiers
+    }
 
     private func isAimedAtGuest(_ event: NSEvent) -> Bool {
         guard isGuestVisible else { return false }

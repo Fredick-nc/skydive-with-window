@@ -44,6 +44,8 @@ final class DesktopFilesTests: XCTestCase {
     func testHalfWrittenSessionIsNeverRestored() throws {
         try write("half", to: bundle.unfinishedSession)
         XCTAssertNil(bundle.sessionToRestore)
+        try bundle.discardUnfinishedSession()
+        XCTAssertFalse(exists(bundle.unfinishedSession))
     }
 
     func testNewSessionReplacesTheOldOneAndCanBeDiscarded() throws {

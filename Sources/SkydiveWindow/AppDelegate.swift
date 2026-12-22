@@ -47,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 sender.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater
+        case .suspending:
+            // Already quitting. The request that started the saving will finish it.
+            return .terminateCancel
         default:
             return .terminateNow
         }
