@@ -49,16 +49,14 @@ func makeMachine(guest: URL, console: GuestConsole) throws -> VZVirtualMachine {
     return VZVirtualMachine(configuration: configuration)
 }
 
-@MainActor var seen: [UInt: Int] = [:]
-@MainActor func debug(_ label: String, _ window: NSWindow) {
-    print("DEBUG \(label): canPost=\(CGPreflightPostEventAccess()) policy=\(NSApp.activationPolicy().rawValue) active=\(NSApp.isActive) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "") key=\(window.isKeyWindow) pointer=\(NSEvent.mouseLocation) frame=\(window.frame) events=\(seen) first=\(String(describing: window.firstResponder))")
-    seen = [:]
-}
-
 @MainActor
 func wait(_ seconds: TimeInterval, until done: () -> Bool = { false }) async throws {
     let end = Date(timeIntervalSinceNow: seconds)
     while !done(), Date() < end { try await Task.sleep(for: .milliseconds(20)) }
+}
+
+func pressShift(_ isDown: Bool) {
+    CGEvent(keyboardEventSource: nil, virtualKey: 56, keyDown: isDown)?.post(tap: .cghidEventTap)
 }
 
 /// The Mac's own pointer, moved the way a hand on the mouse would.
@@ -106,7 +104,7 @@ func isolationHolds(guest: URL) async throws -> Bool {
     let screen = VZVirtualMachineView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
     screen.virtualMachine = machine
     let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
-    window.contentView?.addSubview(screen)
+    window.contentView?.addSubview(window.guestArea)
     window.onControlRequest = { window.takeControl() }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate()
@@ -118,17 +116,27 @@ func isolationHolds(guest: URL) async throws -> Bool {
     let pointer = Pointer(window: window)
     try await pointer.crossWindow()
     try await pointer.click()
-    debug("watching", window)
     check(console.count("INPUT") == 0, "watching: \(console.count("INPUT")) input events reach the guest")
 
     try await pointer.click(times: 2)
-    debug("double", window)
     check(window.inputMode == .controlling && window.isKeyWindow, "a double-click takes control")
     try await pointer.crossWindow()
     try await pointer.click()
-    debug("controlling", window)
     check(console.count("INPUT") > 0, "controlling: \(console.count("INPUT")) input events reach the guest")
 
+    pressShift(true)
+    try await wait(1)
+    let whileHeld = console.count("INPUT")
+    window.releaseControl()
+    try await wait(1)
+    check(console.count("INPUT") > whileHeld, "a key held while handing back is released in the guest")
+    pressShift(false)
+
+    let whenHandedBack = console.count("INPUT")
+    try await pointer.crossWindow()
+    check(console.count("INPUT") == whenHandedBack, "watching again: \(console.count("INPUT") - whenHandedBack) input events reach the guest")
+
+    try await pointer.click(times: 2)
     window.miniaturize(nil)
     try await wait(2)
     check(window.isMiniaturized && window.inputMode == .watching, "minimizing hands control back")
@@ -142,7 +150,6 @@ func isolationHolds(guest: URL) async throws -> Bool {
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
-    NSEvent.addLocalMonitorForEvents(matching: .any) { event in MainActor.assumeIsolated { seen[event.type.rawValue, default: 0] += 1 }; return event }
     Task {
         do {
             exit(try await isolationHolds(guest: URL(fileURLWithPath: CommandLine.arguments[1])) ? 0 : 1)

@@ -31,12 +31,12 @@ echo 'drive_allowed = true' >drive.toml
 python/bin/freefall serve --config drive.toml --port 8765 --provider ollama:none --decider local >brain.log 2>&1 &
 open -n freefall/app/build/FixtureApp.app
 await listening brain.log
-$client connect --brain ws://127.0.0.1:8765 --mode drive --drive-consent --target-app FixtureApp --capture app \
-  --confirm yes >client.log 2>&1 &
+# The whole screen: limited to one app, Drive takes the Dock's invisible full-screen window for an obstacle.
+$client connect --brain ws://127.0.0.1:8765 --mode drive --drive-consent --capture screen --confirm yes >client.log 2>&1 &
 await 'frame seq' client.log
 
-field="$($client locate --app FixtureApp --id search-field --in-app-frame)"
-button="$($client locate --app FixtureApp --id search-button --in-app-frame)"
+field="$($client locate --app FixtureApp --id search-field)"
+button="$($client locate --app FixtureApp --id search-button)"
 act() { python3 freefall/app/scripts/brain_ctl.py act "$@" >>act.log 2>&1 || true; }
 read_field() { $client read --app FixtureApp --id "$1"; }
 

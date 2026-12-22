@@ -22,9 +22,9 @@ cd skydive-with-window && make run
 
 1. 点「创建桌面」。App 会从 Apple 下载并安装 macOS,只需一次。这期间可以最小化窗口,下载中断后能接着下。
 2. 双击画面接管,完成 macOS 自带的设置。
-3. 在这个桌面的访达里打开 `My Shared Files`,运行 `Prepare Skydive`。它会关掉这个桌面的休眠和锁屏,并打开 ChatGPT 下载页。
-4. 安装并登录 ChatGPT,打开 Skydive,允许它请求的权限。
-5. 把任务交给 Skydive,然后切换到任意其他 App,控制权就自动交还了。
+3. 在这个桌面的访达里打开 `My Shared Files`,运行 `Prepare Skydive`。它会关掉这个桌面的休眠和锁屏,然后让你选择 Skydive 或 Freefall。
+4. 安装并登录你选的那个,允许它请求的权限。Freefall 请选 Drive 模式。
+5. 把任务交给它,然后切换到任意其他 App,控制权就自动交还了。
 
 ## 两种模式
 
@@ -33,6 +33,7 @@ cd skydive-with-window && make run
 | 你的鼠标划过窗口 | Skydive 感觉不到 | 操作的是它的桌面 |
 | 键盘和 ⌘Q 等快捷键 | 归你的 Mac | 归它的桌面 |
 | 怎么进入 | 切换到其他窗口或最小化,自动回到旁观 | 双击画面,或点工具栏「接管」 |
+| 快捷键 | ⌃⌥⌘H 交还 | ⌃⌥⌘H 接管(窗口在前台时) |
 | 窗口边框 | 无 | 高亮 |
 
 默认旁观是有原因的:Skydive 发现桌面上的鼠标被人移动就会停下来让位。如果窗口照常转发鼠标,你只是划过它也会打断任务。
@@ -42,7 +43,7 @@ cd skydive-with-window && make run
 - **退出再打开**:退出时整个桌面存到磁盘,下次从原处继续。关闭窗口只是隐藏,从菜单栏图标可以找回来。
 - **传文件**:两边都能看到你个人文件夹下的 `Skydive Shared`,在它的桌面上叫 `My Shared Files`。除此之外,Skydive 看不到你 Mac 上的文件和屏幕。
 - **语音**:创建桌面时可以允许使用麦克风。之后要改,先在它的桌面里关机,再从菜单里切换。
-- **其他智能体**:这个桌面不挑 App,[Freefall](https://github.com/walidboulanouar/freefall) 等工具也能装进去用。
+- **其他智能体**:这个桌面不挑 App,能在 macOS 上运行的智能体都可以装进去。各自怎么适配见[接入智能体](docs/design.md#接入智能体)。
 
 ## 限制
 

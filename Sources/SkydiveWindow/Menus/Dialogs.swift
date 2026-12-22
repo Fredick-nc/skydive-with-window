@@ -45,7 +45,7 @@ enum Dialogs {
     /// Menu bar commands arrive while another app is in front, and its windows would cover the alert.
     @discardableResult
     private static func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
-        NSApp.activate()
+        NSApp.comeForward()
         return alert.runModal()
     }
 }

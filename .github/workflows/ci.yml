@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   app:
-    name: Test and build the app
-    runs-on: macos-26
+    name: Test and build the app (${{ matrix.os }})
+    strategy: # TEMPORARY: which Apple silicon runner is available?
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-14]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7 # needs 6.0.3 or later: this repository uses SHA-256 object ids
@@ -32,11 +36,18 @@ jobs:
           codesign --verify --strict "$app"
           codesign -d --entitlements - "$app" 2>&1 | grep -q com.apple.security.virtualization
           zsh -n "$app/Contents/Resources/Prepare Skydive.command"
+      - name: TEMPORARY look at the app
+        run: |
+          shot() { screencapture -x shot.png; sips -Z 1400 -s format jpeg -s formatOptions 60 shot.png --out shot.jpg >/dev/null; base64 -b 200 -i shot.jpg | sed "s/^/IMG$1 /"; }
+          open "build/Skydive Window.app"; sleep 8; shot 1
+          pkill -x SkydiveWindow; sleep 1
+          open "build/Skydive Window.app" --args -AppleLanguages "(zh-Hans)" -AppleInterfaceStyle Dark; sleep 6; shot 2
+          pkill -x SkydiveWindow
       - name: Package
         run: ditto -c -k --keepParent "build/Skydive Window.app" SkydiveWindow.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: SkydiveWindow
+          name: SkydiveWindow-${{ matrix.os }}
           path: SkydiveWindow.zip
 
   guest:
@@ -69,9 +80,7 @@ jobs:
         with:
           name: guest
           path: guest
-      - run: (sleep 60; screencapture -x shot.png) & Tests/EndToEnd/Isolation/run.sh guest
-      - if: always()
-        run: sips -Z 1000 -s format jpeg -s formatOptions 50 shot.png --out shot.jpg >/dev/null && base64 -b 200 -i shot.jpg | sed 's/^/IMG /'
+      - run: Tests/EndToEnd/Isolation/run.sh guest
 
   freefall:
     name: Run Freefall on a virtual Mac
@@ -80,10 +89,3 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: Tests/EndToEnd/Freefall/run.sh
-
-  probe:
-    runs-on: macos-26-intel
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v7
-      - run: Tests/EndToEnd/Probe/run.sh

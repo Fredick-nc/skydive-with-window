@@ -41,7 +41,7 @@ final class DesktopWindowTests: XCTestCase {
         NSApplication.shared.setActivationPolicy(.regular)
         probe = ProbeScreen(frame: NSRect(x: 0, y: 0, width: 400, height: 250))
         window = KeyableWindow(guestView: probe, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
-        window.contentView?.addSubview(probe)
+        window.contentView?.addSubview(window.guestArea)
         window.makeKeyAndOrderFront(nil)
     }
 

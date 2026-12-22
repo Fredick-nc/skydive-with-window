@@ -43,7 +43,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Brings the window back from the Dock or from being closed.
     func show() {
-        NSApp.activate()
+        NSApp.comeForward()
         desktopWindow.deminiaturize(nil)
         desktopWindow.makeKeyAndOrderFront(nil)
     }
@@ -76,7 +76,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func configureContent() {
         guard let content = desktopWindow.contentView else { return }
         content.wantsLayer = true
-        for (view, margin) in [(guestView, Self.margin), (statusPane, 0)] {
+        for (view, margin) in [(desktopWindow.guestArea, Self.margin), (statusPane, 0)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
             NSLayoutConstraint.activate([

@@ -12,11 +12,13 @@ enum InputMode {
 ///
 /// Skydive stops as soon as the pointer moves on its desktop, so a hand passing over this window would
 /// interrupt it. Every event AppKit delivers to a view passes `sendEvent` first, tracking areas included,
-/// which makes this the one place where the two desktops are kept apart.
+/// which makes this the place where the two desktops are kept apart.
 class DesktopWindow: NSWindow {
     /// Takes control and hands it back. While controlling, the one shortcut the desktop on screen does not get.
     static let controlShortcut = (key: "h", modifiers: NSEvent.ModifierFlags([.control, .option, .command]))
 
+    /// Where the guest screen belongs in the window. It fills this area.
+    let guestArea: NSView
     private let guestView: NSView
     private(set) var inputMode = InputMode.watching
     private var takesControlOnceKey = false
@@ -26,10 +28,16 @@ class DesktopWindow: NSWindow {
 
     init(guestView: NSView, contentRect: NSRect) {
         self.guestView = guestView
+        let area = GuestArea(frame: guestView.frame)
+        guestArea = area
         super.init(
             contentRect: contentRect, styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         isReleasedWhenClosed = false
+        area.isClickable = { [unowned self] in inputMode == .controlling }
+        guestView.frame = area.bounds
+        guestView.autoresizingMask = [.width, .height]
+        area.addSubview(guestView)
     }
 
     /// Control ends when the window stops being key, so it only starts once the window is.
@@ -70,10 +78,11 @@ class DesktopWindow: NSWindow {
     override func sendEvent(_ event: NSEvent) {
         guard inputMode == .watching, isAimedAtGuest(event) else { return super.sendEvent(event) }
         switch event.type {
-        case .leftMouseDown:
-            makeKeyAndOrderFront(nil)
-        case .leftMouseUp where event.clickCount == 2:
-            onControlRequest?()
+        case .leftMouseDown, .leftMouseUp:
+            // A click brings the app to the front only if AppKit gets to handle it. The guest area lets it
+            // pass by the guest.
+            super.sendEvent(event)
+            if event.type == .leftMouseUp, event.clickCount == 2 { onControlRequest?() }
         default:
             break
         }
@@ -113,4 +122,11 @@ class DesktopWindow: NSWindow {
     private func belongsToGuest(_ object: Any?) -> Bool {
         (object as? NSView)?.isDescendant(of: guestView) ?? false
     }
+}
+
+/// Holds the guest screen, and is as good as absent for clicks while the person only watches.
+private final class GuestArea: NSView {
+    var isClickable: () -> Bool = { false }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { isClickable() ? super.hitTest(point) : nil }
 }
