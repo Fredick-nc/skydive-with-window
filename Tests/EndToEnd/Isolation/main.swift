@@ -50,6 +50,19 @@ func makeMachine(guest: URL, console: GuestConsole) throws -> VZVirtualMachine {
     return VZVirtualMachine(configuration: configuration)
 }
 
+/// Starting a virtual machine on a CI Mac, itself one, fails now and then for no reason of ours.
+@MainActor
+func startMachine(guest: URL, console: GuestConsole) async throws -> VZVirtualMachine {
+    for _ in 1...4 {
+        let machine = try makeMachine(guest: guest, console: console)
+        if (try? await machine.start()) != nil { return machine }
+        try await wait(5)
+    }
+    let machine = try makeMachine(guest: guest, console: console)
+    try await machine.start()
+    return machine
+}
+
 @MainActor
 func wait(_ seconds: TimeInterval, until done: () -> Bool = { false }) async throws {
     let end = Date(timeIntervalSinceNow: seconds)
@@ -118,16 +131,14 @@ func isolationHolds(guest: URL) async throws -> Bool {
     }
 
     let console = GuestConsole()
-    let machine = try makeMachine(guest: guest, console: console)
     let screen = LoggedScreen(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
-    screen.virtualMachine = machine
+    screen.virtualMachine = try await startMachine(guest: guest, console: console)
     let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
     window.contentView?.addSubview(window.guestArea)
     window.onControlRequest = { window.takeControl() }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate()
 
-    try await machine.start()
     try await wait(90) { console.heartbeats > 0 }
     guard console.heartbeats > 0 else { print("the guest did not boot"); return false }
 
