@@ -76,7 +76,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func configureContent() {
         guard let content = desktopWindow.contentView else { return }
         content.wantsLayer = true
-        for (view, margin) in [(desktopWindow.guestArea, Self.margin), (statusPane, 0)] {
+        for (view, margin) in [(guestView, Self.margin), (statusPane, 0)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
             NSLayoutConstraint.activate([
@@ -102,7 +102,6 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func showInputMode() {
         let isControlling = inputMode == .controlling
-        guestView.capturesSystemKeys = isControlling
         desktopWindow.contentView?.layer?.backgroundColor = (isControlling ? NSColor.controlAccentColor : .windowBackgroundColor).cgColor
         controlItem.label = isControlling ? L("Hand Back") : L("Take Control")
         controlItem.image = NSImage(

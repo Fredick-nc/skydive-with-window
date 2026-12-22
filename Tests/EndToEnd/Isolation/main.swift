@@ -32,7 +32,7 @@ final class GuestConsole: @unchecked Sendable {
 func makeMachine(guest: URL, console: GuestConsole) throws -> VZVirtualMachine {
     let bootLoader = VZLinuxBootLoader(kernelURL: guest.appendingPathComponent("vmlinuz"))
     bootLoader.initialRamdiskURL = guest.appendingPathComponent("initrd")
-    bootLoader.commandLine = "console=hvc0 quiet"
+    bootLoader.commandLine = "console=hvc0 quiet fbcon=nodefer"
     let serial = VZVirtioConsoleDeviceSerialPortConfiguration()
     serial.attachment = VZFileHandleSerialPortAttachment(fileHandleForReading: nil, fileHandleForWriting: console.pipe.fileHandleForWriting)
     let graphics = VZVirtioGraphicsDeviceConfiguration()
@@ -70,10 +70,12 @@ func wait(_ seconds: TimeInterval, until done: () -> Bool = { false }) async thr
 }
 
 enum Key: CGKeyCode {
-    case a = 0, shift = 56
+    case a = 0, h = 4, command = 55, shift = 56, option = 58, control = 59
 
-    func press(_ isDown: Bool) {
-        CGEvent(keyboardEventSource: nil, virtualKey: rawValue, keyDown: isDown)?.post(tap: .cghidEventTap)
+    func press(_ isDown: Bool, flags: CGEventFlags = []) {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: rawValue, keyDown: isDown)
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
     }
 }
 
@@ -123,7 +125,9 @@ final class LoggedScreen: GuestScreen { // TEMPORARY
     override func mouseDown(with e: NSEvent) { log(e); super.mouseDown(with: e) }
     override func mouseUp(with e: NSEvent) { log(e); super.mouseUp(with: e) }
     override func flagsChanged(with e: NSEvent) { log(e); super.flagsChanged(with: e) }
-    override func updateTrackingAreas() { super.updateTrackingAreas(); print("DEBUG areas \(trackingAreas) subviews \(subviews.map { "\($0) \($0.trackingAreas)" })") }
+    override func keyDown(with e: NSEvent) { log(e); super.keyDown(with: e) }
+    override func performKeyEquivalent(with e: NSEvent) -> Bool { log(e); return super.performKeyEquivalent(with: e) }
+    override func updateTrackingAreas() { super.updateTrackingAreas(); print("DEBUG areas \(trackingAreas) subviews \(subviews.map { "\($0) \($0.frame) \($0.trackingAreas)" })") }
 }
 
 @MainActor
@@ -138,7 +142,7 @@ func isolationHolds(guest: URL) async throws -> Bool {
     let screen = LoggedScreen(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
     screen.virtualMachine = try await startMachine(guest: guest, console: console)
     let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
-    window.contentView?.addSubview(window.guestArea)
+    window.contentView?.addSubview(screen)
     window.onControlRequest = { window.takeControl() }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate()
@@ -170,8 +174,19 @@ func isolationHolds(guest: URL) async throws -> Bool {
     events = try await eventsReachingGuest { try await pointer.crossWindow() }
     check(events > 0, "controlling: \(events) pointer events reach the guest")
 
+    let shortcut: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand]
+    Key.control.press(true, flags: .maskControl)
+    Key.option.press(true, flags: [.maskControl, .maskAlternate])
+    Key.command.press(true, flags: shortcut)
+    Key.h.press(true, flags: shortcut)
+    Key.h.press(false, flags: shortcut)
+    try await wait(1)
+    check(window.inputMode == .watching, "the shortcut hands control back")
+    for key in [Key.command, .option, .control] { key.press(false) }
+
+    window.takeControl()
     // A held key repeats until it is released.
-    Key.shift.press(true)
+    Key.shift.press(true, flags: .maskShift)
     events = try await eventsReachingGuest {}
     check(events > 0, "controlling: a held key repeats, \(events) events reach the guest")
     window.releaseControl()
@@ -184,9 +199,10 @@ func isolationHolds(guest: URL) async throws -> Bool {
     check(events == 0, "watching again: \(events) input events reach the guest")
 
     try await pointer.click(times: 2)
+    let wasControlling = window.inputMode == .controlling
     window.miniaturize(nil)
     try await wait(2)
-    check(window.isMiniaturized && window.inputMode == .watching, "minimizing hands control back")
+    check(wasControlling && window.isMiniaturized && window.inputMode == .watching, "minimizing hands control back")
     print("DEBUG mini=\(window.isMiniaturized) mode=\(window.inputMode)")
     let before = console.heartbeats
     try await wait(3)
