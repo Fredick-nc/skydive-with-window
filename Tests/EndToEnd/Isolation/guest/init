@@ -1,5 +1,5 @@
 #!/bin/busybox sh
-# Stands in for the agent's desktop: prints one line per input event it receives, and a heartbeat.
+# Stands in for the agent's desktop: a heartbeat says how many input events have arrived so far.
 /bin/busybox --install -s /bin
 export PATH=/bin
 mount -t proc proc /proc
@@ -9,10 +9,7 @@ exec >/dev/hvc0 2>&1
 for module in $(cat /modules/order); do insmod "/modules/$module"; done
 until [ "$(grep -c '^P: Phys=usb-' /proc/bus/input/devices)" -ge 2 ]; do sleep 0.2; done
 
-for device in /dev/input/event*; do
-  # 24 bytes is one struct input_event.
-  (while dd bs=24 count=1 of=/dev/null 2>/dev/null; do echo INPUT; done) <"$device" &
-done
+for device in /dev/input/event*; do cat "$device" >>/input & done
 sleep 1
-echo READY
-while :; do echo ALIVE; sleep 0.5; done
+# 24 bytes is one struct input_event.
+while :; do echo "ALIVE $(($(wc -c </input) / 24)) events"; sleep 0.5; done

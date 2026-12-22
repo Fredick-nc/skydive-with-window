@@ -22,9 +22,10 @@ final class GuestConsole: @unchecked Sendable {
         }
     }
 
-    func count(_ word: String) -> Int {
-        lock.withLock { text.components(separatedBy: word).count - 1 }
-    }
+    private var beats: [Substring] { lock.withLock { text }.split(whereSeparator: \.isNewline).filter { $0.hasSuffix("events") } }
+    var heartbeats: Int { beats.count }
+    /// Input events that have reached the guest so far.
+    var inputEvents: Int { beats.last.flatMap { Int($0.split(separator: " ")[1]) } ?? 0 }
 }
 
 @MainActor
@@ -91,6 +92,23 @@ struct Pointer {
     }
 }
 
+final class LoggedScreen: VZVirtualMachineView { // TEMPORARY
+    var counts: [String: Int] = [:]
+    func log(_ e: NSEvent, _ name: String = #function) {
+        let key = "\((window as! DesktopWindow).inputMode) \(name) type=\(e.type.rawValue)"
+        counts[key, default: 0] += 1
+        if counts[key] == 1 { print("DEBUG \(key) in window=\(e.window != nil)\n" + Thread.callStackSymbols.prefix(14).map { "DEBUG   " + $0 }.joined(separator: "\n")) }
+    }
+    override func mouseMoved(with e: NSEvent) { log(e); super.mouseMoved(with: e) }
+    override func mouseEntered(with e: NSEvent) { log(e); super.mouseEntered(with: e) }
+    override func mouseExited(with e: NSEvent) { log(e); super.mouseExited(with: e) }
+    override func cursorUpdate(with e: NSEvent) { log(e); super.cursorUpdate(with: e) }
+    override func mouseDown(with e: NSEvent) { log(e); super.mouseDown(with: e) }
+    override func mouseUp(with e: NSEvent) { log(e); super.mouseUp(with: e) }
+    override func flagsChanged(with e: NSEvent) { log(e); super.flagsChanged(with: e) }
+    override func updateTrackingAreas() { super.updateTrackingAreas(); print("DEBUG areas \(trackingAreas)") }
+}
+
 @MainActor
 func isolationHolds(guest: URL) async throws -> Bool {
     var failures = 0
@@ -101,7 +119,7 @@ func isolationHolds(guest: URL) async throws -> Bool {
 
     let console = GuestConsole()
     let machine = try makeMachine(guest: guest, console: console)
-    let screen = VZVirtualMachineView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    let screen = LoggedScreen(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
     screen.virtualMachine = machine
     let window = DesktopWindow(guestView: screen, contentRect: NSRect(x: 100, y: 100, width: 640, height: 400))
     window.contentView?.addSubview(window.guestArea)
@@ -110,40 +128,44 @@ func isolationHolds(guest: URL) async throws -> Bool {
     NSApp.activate()
 
     try await machine.start()
-    try await wait(90) { console.count("READY") > 0 }
-    guard console.count("READY") > 0 else { print("the guest did not boot"); return false }
+    try await wait(90) { console.heartbeats > 0 }
+    guard console.heartbeats > 0 else { print("the guest did not boot"); return false }
 
     let pointer = Pointer(window: window)
-    try await pointer.crossWindow()
-    try await pointer.click()
-    check(console.count("INPUT") == 0, "watching: \(console.count("INPUT")) input events reach the guest")
+    /// How many input events reach the guest because of what the person does.
+    func eventsReachingGuest(from action: () async throws -> Void) async throws -> Int {
+        let before = console.inputEvents
+        try await action()
+        try await wait(2) // for the guest to say so
+        return console.inputEvents - before
+    }
+
+    var events = try await eventsReachingGuest { try await pointer.crossWindow(); try await pointer.click() }
+    check(events == 0, "watching: \(events) input events reach the guest")
 
     try await pointer.click(times: 2)
     check(window.inputMode == .controlling && window.isKeyWindow, "a double-click takes control")
-    try await pointer.crossWindow()
-    try await pointer.click()
-    check(console.count("INPUT") > 0, "controlling: \(console.count("INPUT")) input events reach the guest")
+    events = try await eventsReachingGuest { try await pointer.crossWindow(); try await pointer.click() }
+    check(events > 0, "controlling: \(events) input events reach the guest")
 
-    pressShift(true)
-    try await wait(1)
-    let whileHeld = console.count("INPUT")
-    window.releaseControl()
-    try await wait(1)
-    check(console.count("INPUT") > whileHeld, "a key held while handing back is released in the guest")
+    events = try await eventsReachingGuest { pressShift(true) }
+    check(events > 0, "controlling: \(events) keyboard events reach the guest")
+    events = try await eventsReachingGuest { window.releaseControl() }
+    check(events > 0, "a key held while handing back is released in the guest")
     pressShift(false)
 
-    let whenHandedBack = console.count("INPUT")
-    try await pointer.crossWindow()
-    check(console.count("INPUT") == whenHandedBack, "watching again: \(console.count("INPUT") - whenHandedBack) input events reach the guest")
+    events = try await eventsReachingGuest { try await pointer.crossWindow(); try await pointer.click() }
+    check(events == 0, "watching again: \(events) input events reach the guest")
 
     try await pointer.click(times: 2)
     window.miniaturize(nil)
     try await wait(2)
     check(window.isMiniaturized && window.inputMode == .watching, "minimizing hands control back")
-    let heartbeats = console.count("ALIVE")
+    let before = console.heartbeats
     try await wait(3)
-    check(console.count("ALIVE") - heartbeats >= 4, "minimized: the guest keeps working, \(console.count("ALIVE") - heartbeats) heartbeats in 3 s")
+    check(console.heartbeats - before >= 4, "minimized: the guest keeps working, \(console.heartbeats - before) heartbeats in 3 s")
 
+    print("DEBUG \(screen.counts)")
     return failures == 0
 }
 

@@ -16,7 +16,10 @@ private final class ProbeScreen: NSView {
             rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeAlways], owner: self))
     }
 
-    override func mouseMoved(with event: NSEvent) { received.append(event.type) }
+    override func mouseMoved(with event: NSEvent) {
+        if received.isEmpty { print("DEBUG moved window=\(event.window as Any) at=\(event.locationInWindow)\n" + Thread.callStackSymbols.map { "DEBUG " + $0 }.joined(separator: "\n")) } // TEMPORARY
+        received.append(event.type)
+    }
     override func mouseEntered(with event: NSEvent) { received.append(event.type) }
     override func mouseExited(with event: NSEvent) { received.append(event.type) }
     override func cursorUpdate(with event: NSEvent) { received.append(event.type) }
@@ -143,7 +146,7 @@ final class DesktopWindowTests: XCTestCase {
         pumpEvents()
 
         sweepPointerAcrossScreen()
-        XCTAssertEqual(probe.received, [], "watching")
+        XCTAssertEqual(probe.received.map(\.rawValue), [], "watching")
 
         window.makeKeyAndOrderFront(nil)
         window.takeControl()
