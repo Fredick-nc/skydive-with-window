@@ -45,7 +45,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -qq && mkdir guest && Tests/EndToEnd/guest/build.sh guest
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: guest
+          key: guest-${{ hashFiles('Tests/EndToEnd/Isolation/guest/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update -qq && mkdir guest && Tests/EndToEnd/Isolation/guest/build.sh guest
       - uses: actions/upload-artifact@v7
         with:
           name: guest
@@ -63,6 +69,14 @@ jobs:
         with:
           name: guest
           path: guest
-      - run: (sleep 60; screencapture -x shot.png) & Tests/EndToEnd/run.sh guest
+      - run: (sleep 60; screencapture -x shot.png) & Tests/EndToEnd/Isolation/run.sh guest
       - if: always()
         run: sips -Z 1000 -s format jpeg -s formatOptions 50 shot.png --out shot.jpg >/dev/null && base64 -b 200 -i shot.jpg | sed 's/^/IMG /'
+
+  freefall:
+    name: Run Freefall on a virtual Mac
+    runs-on: macos-26-intel # itself a virtual machine, like the agent's desktop
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: Tests/EndToEnd/Freefall/run.sh
