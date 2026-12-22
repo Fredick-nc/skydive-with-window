@@ -5,7 +5,7 @@ import Virtualization
 
 /// The running desktop: boots it, suspends it to disk and picks it up again.
 @MainActor
-public final class DesktopMachine: NSObject, VZVirtualMachineDelegate {
+public final class DesktopMachine: NSObject, @preconcurrency VZVirtualMachineDelegate {
     public private(set) var virtualMachine: VZVirtualMachine
     /// The desktop was shut down from inside, or crashed with the given error.
     public var onStop: ((Error?) -> Void)?
