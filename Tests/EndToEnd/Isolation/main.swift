@@ -96,10 +96,13 @@ struct Pointer {
         try await wait(0.03)
     }
 
-    func crossWindow() async throws {
-        for step in 0...20 { try await post(.mouseMoved, at: Double(step) / 20) }
+    func crossWindow(dragging: Bool = false) async throws {
+        for step in 0...20 { try await post(dragging ? .leftMouseDragged : .mouseMoved, at: Double(step) / 20) }
         try await wait(1)
     }
+
+    func press() async throws { try await post(.leftMouseDown, at: 0.5, clicks: 1) }
+    func release() async throws { try await post(.leftMouseUp, at: 0.5, clicks: 1) }
 
     func click(times: Int64 = 1) async throws {
         try await post(.mouseMoved, at: 0.5)
@@ -169,6 +172,15 @@ func isolationHolds(guest: URL) async throws -> Bool {
     events = try await eventsReachingGuest {}
     check(events == 0, "handing back lets go of the key, \(events) events reach the guest")
     try await Key.shift.press(false)
+
+    window.takeControl()
+    try await pointer.press()
+    try await wait(2)
+    events = try await eventsReachingGuest { window.releaseControl() }
+    check(events > 0, "handing back during a drag lets go of the button, \(events) events reach the guest")
+    events = try await eventsReachingGuest { try await pointer.crossWindow(dragging: true) }
+    check(events == 0, "the rest of the drag stays here, \(events) events reach the guest")
+    try await pointer.release()
 
     events = try await eventsReachingGuest(from: useMouseAndKeyboard)
     check(events == 0, "watching again: \(events) input events reach the guest")

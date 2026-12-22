@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let menu: DesktopMenu
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var phaseObservation: AnyCancellable?
+    private var setupGuideIsDue = false
 
     override init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -27,6 +28,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.show()
         explainSetupAfterCreation()
         if session.phase == .off { Task { await session.powerOn() } }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard setupGuideIsDue else { return }
+        setupGuideIsDue = false
+        DispatchQueue.main.async { Dialogs.showSetupGuide() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -67,11 +74,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The new desktop starts at macOS's own setup assistant, so this is when the steps are useful.
     private func explainSetupAfterCreation() {
         var wasJustCreated = false
-        phaseObservation = session.$phase.receive(on: DispatchQueue.main).sink { phase in
+        phaseObservation = session.$phase.receive(on: DispatchQueue.main).sink { [weak self] phase in
             if case .creating = phase { wasJustCreated = true }
             guard phase == .running, wasJustCreated else { return }
             wasJustCreated = false
-            Dialogs.showSetupGuide()
+            // Creating takes long enough to turn to something else. That is not interrupted, the guide waits.
+            if NSApp.isActive {
+                Dialogs.showSetupGuide()
+            } else {
+                self?.setupGuideIsDue = true
+                NSApp.requestUserAttention(.informationalRequest)
+            }
         }
     }
 }

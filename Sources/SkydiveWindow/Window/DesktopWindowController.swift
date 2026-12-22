@@ -92,11 +92,12 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func show(_ phase: DesktopPhase) {
         let isRunning = phase == .running
+        // First, while there still is a machine to release held keys in.
+        if !isRunning { desktopWindow.releaseControl() }
         guestScreen.virtualMachine = isRunning ? session.machine?.virtualMachine : nil
         guestScreen.isHidden = !isRunning
         statusPane.isHidden = isRunning
         controlItem.isEnabled = isRunning
-        if !isRunning { desktopWindow.releaseControl() }
         showInputMode()
     }
 

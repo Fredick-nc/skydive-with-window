@@ -11,12 +11,15 @@ final class GuestScreen: VZVirtualMachineView {
     private static let capsLock: UInt16 = 57
     private var pressedKeys: Set<UInt16> = []
     private var usedModifiers: Set<UInt16> = []
+    /// Where the left and the right button were last seen held down.
+    private var leftHeld: NSEvent?
+    private var rightHeld: NSEvent?
 
     /// Whether the person's mouse and keyboard reach the desktop.
     var acceptsInput = false {
         didSet {
             capturesSystemKeys = acceptsInput
-            if !acceptsInput { releaseKeys() }
+            if !acceptsInput { releaseEverything() }
         }
     }
 
@@ -24,7 +27,15 @@ final class GuestScreen: VZVirtualMachineView {
     override var acceptsFirstResponder: Bool { acceptsInput && super.acceptsFirstResponder }
 
     // MARK: Pointer
+    // The view that got a click gets the rest of the drag too, wherever `hitTest` points by then.
 
+    override func mouseDown(with event: NSEvent) { if acceptsInput { leftHeld = event; super.mouseDown(with: event) } }
+    override func mouseDragged(with event: NSEvent) { if acceptsInput { leftHeld = event; super.mouseDragged(with: event) } }
+    override func mouseUp(with event: NSEvent) { if acceptsInput { leftHeld = nil; super.mouseUp(with: event) } }
+    override func rightMouseDown(with event: NSEvent) { if acceptsInput { rightHeld = event; super.rightMouseDown(with: event) } }
+    override func rightMouseDragged(with event: NSEvent) { if acceptsInput { rightHeld = event; super.rightMouseDragged(with: event) } }
+    override func rightMouseUp(with event: NSEvent) { if acceptsInput { rightHeld = nil; super.rightMouseUp(with: event) } }
+    override func otherMouseDragged(with event: NSEvent) { if acceptsInput { super.otherMouseDragged(with: event) } }
     override func mouseEntered(with event: NSEvent) { if acceptsInput { super.mouseEntered(with: event) } }
     override func mouseMoved(with event: NSEvent) { if acceptsInput { super.mouseMoved(with: event) } }
     override func mouseExited(with event: NSEvent) { if acceptsInput { super.mouseExited(with: event) } }
@@ -69,12 +80,24 @@ final class GuestScreen: VZVirtualMachineView {
             && event.modifierFlags.intersection([.control, .option, .command, .shift]) == Self.controlShortcut.modifiers
     }
 
-    /// Keys still held when control ends are released over there. The agent would go on typing with them down.
-    private func releaseKeys() {
+    // MARK: Handing back
+
+    /// Whatever is still held when control ends is let go over there. The agent would go on with it held down.
+    private func releaseEverything() {
+        if let leftHeld { super.mouseUp(with: release(of: leftHeld, .leftMouseUp)) }
+        if let rightHeld { super.rightMouseUp(with: release(of: rightHeld, .rightMouseUp)) }
+        leftHeld = nil
+        rightHeld = nil
         for key in pressedKeys { super.keyUp(with: release(of: key, .keyUp)) }
         for key in usedModifiers { super.flagsChanged(with: release(of: key, .flagsChanged)) }
         pressedKeys = []
         usedModifiers = []
+    }
+
+    private func release(of button: NSEvent, _ type: NSEvent.EventType) -> NSEvent {
+        NSEvent.mouseEvent(
+            with: type, location: button.locationInWindow, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: button.windowNumber, context: nil, eventNumber: button.eventNumber, clickCount: 1, pressure: 0)!
     }
 
     private func release(of key: UInt16, _ type: NSEvent.EventType) -> NSEvent {
