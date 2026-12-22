@@ -87,5 +87,3 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: Tests/EndToEnd/Probe/run.sh
-      - if: always()
-        run: swift build --build-tests --triple arm64-apple-macosx14.0 2>&1 | tail -60

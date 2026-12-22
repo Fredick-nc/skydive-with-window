@@ -25,8 +25,10 @@ await() { # await <text> <file>
   for _ in $(seq 60); do grep -q "$1" "$2" && return; sleep 0.5; done
   echo "FAILED  no \"$1\" in $2"; tail -40 ./*.log; exit 1
 }
-echo 'drive_allowed = true' >drive.toml # clients other than Freefall.app have to be allowed to use Drive
-python/bin/freefall serve --config drive.toml --port 8765 --provider fake:scripted --decider local >brain.log 2>&1 &
+# The commands below name every step themselves, so the model is never asked and does not have to exist.
+# Clients other than Freefall.app have to be allowed to use Drive.
+echo 'drive_allowed = true' >drive.toml
+python/bin/freefall serve --config drive.toml --port 8765 --provider ollama:none --decider local >brain.log 2>&1 &
 open -n freefall/app/build/FixtureApp.app
 await listening brain.log
 $client connect --brain ws://127.0.0.1:8765 --mode drive --drive-consent --target-app FixtureApp --capture app \
