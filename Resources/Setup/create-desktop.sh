@@ -30,7 +30,7 @@ as_agent sysadminctl -screenLock off -password "$password" >/dev/null 2>&1 || tr
 
 # --- Less work for this Mac: no widgets, no Siri and its suggestions, no search through photos, which are for people
 
-while read -r service; do launchctl disable "user/$(id -u "$account")/$service"; done <"$here/not-needed.txt"
+while read -r service; do launchctl disable "user/$(id -u "$account")/$service" || true; done <"$here/not-needed.txt"
 
 # --- The relay, which starts with the agent's login session
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Opens Skydive Window. Puts it into the Applications folder first, if it is not there yet or not this version.
 const { execFileSync, spawnSync } = require("node:child_process");
-const { existsSync, readFileSync, rmSync } = require("node:fs");
+const { existsSync, readFileSync, renameSync, rmSync } = require("node:fs");
 const { join } = require("node:path");
 const { version } = require("./package.json");
 
@@ -23,9 +23,13 @@ function quit() {
 
 function install() {
   const isUpdate = existsSync(installed);
+  // Complete before it takes the old one's place: the program on the agent's desktop starts it at once.
+  const copy = `${installed}.new`;
+  rmSync(copy, { recursive: true, force: true });
+  execFileSync("ditto", [packed, copy]);
   if (isUpdate) quit();
   rmSync(installed, { recursive: true, force: true });
-  execFileSync("ditto", [packed, installed]);
+  renameSync(copy, installed);
   console.log(`Skydive Window ${version} is in your Applications folder.`);
   if (isUpdate) {
     console.log("macOS takes an update for a new app: in System Settings, remove Skydive Window from the");
