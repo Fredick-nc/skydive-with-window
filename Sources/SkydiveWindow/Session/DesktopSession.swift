@@ -1,4 +1,5 @@
 import Combine
+import CoreGraphics
 import DesktopAccount
 import DesktopLink
 import Foundation

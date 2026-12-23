@@ -38,7 +38,7 @@ final class InputLinkTests: XCTestCase {
         defer { close(listener); unlink(path) }
         unlink(path)
         var address = sockaddr_un(path: path)
-        XCTAssertEqual(withSocketAddress(&address) { bind(listener, $0, $1) }, 0)
+        XCTAssertEqual(withSocketAddress(&address) { Darwin.bind(listener, $0, $1) }, 0)
         XCTAssertEqual(listen(listener, 1), 0)
         XCTAssertThrowsError(try InputLink(path: path, relayUserID: getuid() + 1).open {}) {
             XCTAssertEqual($0 as? LinkError, .accessDenied)
