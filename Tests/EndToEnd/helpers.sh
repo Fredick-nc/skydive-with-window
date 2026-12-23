@@ -10,7 +10,7 @@ agent() { as_agent "$hands" "$@"; }
 
 failures=0
 check() { # check <what> <actual> <expected>
-  if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1: [$2] instead of [$3]"; failures=$((failures + 1)); fi
+  if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1: [$2] instead of [$3]"; failures=$((failures + 1)); diagnose; fi
 }
 
 # --- Commands on the agent's desktop, as programs of its login session
@@ -66,5 +66,7 @@ diagnose() { # what is there, for the log of a failed run
   sudo ls -la "/Library/Application Support/Skydive Window/relay" "/Users/skydive-window/Library/LaunchAgents" || true
   echo "--- the agent's programs"
   ps -o pid,state,etime,comm -u "$agent_id" | tail -15 || true
-  screencapture -x /tmp/failed.png && sips -s format jpeg -Z 1000 /tmp/failed.png --out /tmp/failed.jpg >/dev/null 2>&1 && echo "IMG failed $(base64 -i /tmp/failed.jpg | tr -d '\n')" # TEMPORARY
+  # TEMPORARY from here
+  screencapture -x /tmp/failed.png && sips -s format jpeg -Z 1000 /tmp/failed.png --out /tmp/failed.jpg >/dev/null 2>&1 && echo "IMG failed$failures $(base64 -i /tmp/failed.jpg | tr -d '\n')"
+  sudo log show --last 5m --style compact --predicate 'process == "screensharingd"' 2>/dev/null | grep -vE 'invalidat|xpc:|securityd|CoreFoundation|sqlite|\(Security\)|activating' | tail -90 | cut -c1-220
 }

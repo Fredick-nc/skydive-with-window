@@ -20,11 +20,15 @@ final class LocalSocket {
         setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
     }
 
+    /// Whether a program listens there. Asks macOS and not the program, which would take it for a visitor.
+    static func isTaken(port: UInt16) -> Bool {
+        var address = sockaddr_in(port: port)
+        let visitor = LocalSocket(descriptor: socket(AF_INET, SOCK_STREAM, 0))
+        return withSocketAddress(&address) { bind(visitor.descriptor, $0, $1) } != 0 && errno == EADDRINUSE
+    }
+
     convenience init(port: UInt16) throws {
-        var address = sockaddr_in()
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = port.bigEndian
-        address.sin_addr.s_addr = UInt32(INADDR_LOOPBACK).bigEndian
+        var address = sockaddr_in(port: port)
         self.init(descriptor: socket(AF_INET, SOCK_STREAM, 0))
         guard withSocketAddress(&address, { connect(descriptor, $0, $1) }) == 0 else { throw LinkError.notListening }
         var on: Int32 = 1
@@ -91,6 +95,15 @@ final class LocalSocket {
 func withSocketAddress<Address, Result>(_ address: inout Address, _ body: (UnsafePointer<sockaddr>, socklen_t) -> Result) -> Result {
     withUnsafePointer(to: &address) { pointer in
         pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<Address>.size)) }
+    }
+}
+
+extension sockaddr_in {
+    init(port: UInt16) {
+        self.init()
+        sin_family = sa_family_t(AF_INET)
+        sin_port = port.bigEndian
+        sin_addr.s_addr = UInt32(INADDR_LOOPBACK).bigEndian
     }
 }
 

@@ -10,7 +10,7 @@ public final class ScreenConnection: @unchecked Sendable {
     private let writes = DispatchQueue(label: "screen requests")
 
     /// Whether Screen Sharing is on.
-    public static var isOffered: Bool { (try? LocalSocket(port: ScreenLogin.port)) != nil }
+    public static var isOffered: Bool { LocalSocket.isTaken(port: ScreenLogin.port) }
 
     /// Signs in. Blocks until the login session exists, which takes some seconds the first time.
     public init(account: String, password: String) throws {
@@ -21,7 +21,7 @@ public final class ScreenConnection: @unchecked Sendable {
         picture = Picture(size: size)
     }
 
-    /// Starts the stream of changes. Both handlers are called on a background thread.
+    /// Receives what `setPaused(false)` asks for. Both handlers are called on a background thread.
     public func start(onChange: @escaping () -> Void, onEnd: @escaping (Error) -> Void) {
         let thread = Thread { [socket, picture] in
             do {
@@ -32,10 +32,9 @@ public final class ScreenConnection: @unchecked Sendable {
         }
         thread.name = "screen"
         thread.start()
-        setPaused(false)
     }
 
-    /// While paused the Mac does not even capture the screen. What happens on it goes on.
+    /// Paused at first. While paused the Mac does not even capture the screen. What happens on it goes on.
     public func setPaused(_ isPaused: Bool) {
         var message = Data([9, 0, 0, 1]) // push changes by yourself, version 1
         message.append(bigEndian: isPaused ? UInt32.max : 0) // microseconds between them, or never

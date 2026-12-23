@@ -23,14 +23,17 @@ final class DesktopSession: ObservableObject {
     private static let checkInterval = Duration.seconds(1)
     /// The first login of a new account takes macOS a while.
     private static let startLimit = Duration.seconds(300)
+    private static let mostHangUps = 5
 
     @Published private(set) var phase = DesktopPhase.off
-    private(set) var screen: ScreenConnection?
+    @Published private(set) var screen: ScreenConnection?
     var onPictureChange: (() -> Void)?
 
     private var inputGuard: InputGuard?
     private var link: InputLink?
     private var isAside = false
+    /// How often macOS has closed the connection since it last sent a picture.
+    private var hangUps = 0
     /// Keeps App Nap from slowing the hand-over down while the window is minimized or covered.
     private var activity: NSObjectProtocol?
 
@@ -74,9 +77,10 @@ final class DesktopSession: ObservableObject {
             return
         }
         phase = .starting
+        hangUps = 0
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "The agent is working")
         do {
-            let screen = try await Task.detached { try ScreenConnection(account: AgentAccount.name, password: password) }.value
+            let screen = try await Self.logIn(password)
             guard phase == .starting else { return screen.close() }
 
             let link = InputLink(path: Installation.relaySocket, relayUserID: userID)
@@ -87,10 +91,7 @@ final class DesktopSession: ObservableObject {
             try await open(link)
 
             // Not before: asked for pictures while the agent is still being logged in, macOS hangs up.
-            self.screen = screen
-            screen.start(
-                onChange: { [weak self] in DispatchQueue.main.async { self?.onPictureChange?() } },
-                onEnd: { [weak self] error in Task { @MainActor in await self?.ended(screen, error) } })
+            show(screen, password)
             phase = .running
             watch(inputGuard)
         } catch is CancellationError {
@@ -99,6 +100,34 @@ final class DesktopSession: ObservableObject {
             await disconnect()
             phase = .failed(describe(error))
         }
+    }
+
+    /// The first time this starts the agent's login session, from then on it joins it.
+    private static func logIn(_ password: String) async throws -> ScreenConnection {
+        try await Task.detached { try ScreenConnection(account: AgentAccount.name, password: password) }.value
+    }
+
+    private func show(_ screen: ScreenConnection, _ password: String) {
+        self.screen = screen
+        screen.start(
+            onChange: { [weak self] in
+                DispatchQueue.main.async {
+                    self?.hangUps = 0
+                    self?.onPictureChange?()
+                }
+            },
+            onEnd: { [weak self] error in Task { @MainActor in await self?.showAgain(insteadOf: screen, error, password) } })
+    }
+
+    /// The agent does not need the picture, so it goes on working while the app looks for a new one.
+    private func showAgain(insteadOf old: ScreenConnection, _ error: Error, _ password: String) async {
+        while screen === old, hangUps < Self.mostHangUps {
+            hangUps += 1
+            try? await Task.sleep(for: Self.checkInterval)
+            guard screen === old, let new = try? await Self.logIn(password) else { continue }
+            return screen === old ? show(new, password) : new.close()
+        }
+        await ended(old, error)
     }
 
     /// The relay is among the first programs of the agent's login session, but the session has to be there first.

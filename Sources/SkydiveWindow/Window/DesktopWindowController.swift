@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import DesktopLink
 import SwiftUI
 
 /// Shows the desktop while it runs and the status pane otherwise, and makes the input mode visible.
@@ -13,7 +14,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private let desktopWindow: DesktopWindow
     private let statusPane: NSView
     private let controlItem = NSToolbarItem(itemIdentifier: .control)
-    private var phaseObservation: AnyCancellable?
+    private var observations: Set<AnyCancellable> = []
 
     init(session: DesktopSession) {
         self.session = session
@@ -24,7 +25,8 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         configureContent()
         desktopScreen.onInput = { [session] event in session.passOn(event) }
         session.onPictureChange = { [desktopScreen] in desktopScreen.pictureChanged() }
-        phaseObservation = session.$phase.sink { [weak self] phase in self?.show(phase) }
+        session.$phase.sink { [weak self] phase in self?.show(phase) }.store(in: &observations)
+        session.$screen.sink { [weak self] screen in self?.show(screen) }.store(in: &observations)
     }
 
     @available(*, unavailable)
@@ -93,12 +95,15 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func show(_ phase: DesktopPhase) {
         let isRunning = phase == .running
         if !isRunning { desktopWindow.releaseControl() }
-        desktopScreen.show(isRunning ? session.screen : nil)
         desktopScreen.isHidden = !isRunning
         statusPane.isHidden = isRunning
         controlItem.isEnabled = isRunning
-        if isRunning { pauseWhileNobodyLooks() }
         showInputMode()
+    }
+
+    private func show(_ screen: ScreenConnection?) {
+        desktopScreen.show(screen)
+        pauseWhileNobodyLooks(screen)
     }
 
     private func showInputMode() {
@@ -128,11 +133,11 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         return false
     }
 
-    func windowDidChangeOcclusionState(_ notification: Notification) { pauseWhileNobodyLooks() }
+    func windowDidChangeOcclusionState(_ notification: Notification) { pauseWhileNobodyLooks(session.screen) }
 
     /// The picture of a minimized or covered window costs nothing. The agent goes on working.
-    private func pauseWhileNobodyLooks() {
-        session.screen?.setPaused(!desktopWindow.occlusionState.contains(.visible))
+    private func pauseWhileNobodyLooks(_ screen: ScreenConnection?) {
+        screen?.setPaused(!desktopWindow.occlusionState.contains(.visible))
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .control] }

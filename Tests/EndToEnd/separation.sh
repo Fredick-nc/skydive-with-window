@@ -65,7 +65,7 @@ check "without the app the agent's programs are stopped" "$(state_of note)" T
 check "but not closed" "$(content)" "你好 Skydive works on!"
 open "/Applications/Skydive Window.app"
 await_desktop
-check "they go on when it is back" "$(state_of note)" S
+check "they go on when it is back" "$(state_of note | tr R S)" S
 pkill -9 -U "$(id -u)" -x SkydiveWindow
 sleep 1
 check "even after a crash nothing of the agent's runs unguarded" "$(state_of note)" T

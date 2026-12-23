@@ -16,12 +16,13 @@ cp /tmp/stage "$shared/stage"
 open "$APP"; await_desktop; sleep 25
 as_agent "$shared/stage" wallpaper "$2"; as_agent_in_background plan "$shared/stage" editor plan; sleep 3
 osascript -e 'tell application "Finder" to close windows' >/dev/null 2>&1
+/tmp/stage cursor 2; as_agent "$shared/stage" cursor 2.6
 /tmp/stage place 760 60 1130 0 & sleep 1
 /tmp/stage editor mine & sleep 3
 screencapture -x $T/both.png; show $T/both.png both 90
-screencapture -v -C -V 22 $T/film.mov & film=$!; sleep 2.5
-as_agent_in_background act "$shared/stage" act plan
-/tmp/stage act mine; wait $film; sleep 4
-ls -la $T; screencapture -x $T/after.png; show $T/after.png after 90
-base64 -i $T/film.mov | fold -w 60000 | sed 's/^/MOV /'
+film() { screencapture -v -C -V $2 $T/$1.mov & film=$!; sleep 2.5; }
+send() { base64 -i $T/$1.mov | fold -w 60000 | sed "s/^/MOV $1 /"; }
+film side 22; as_agent_in_background act "$shared/stage" act plan; /tmp/stage act mine; wait $film
+(sleep 6.2; screencapture -x $T/control.png) & film control 17; /tmp/stage act control; wait $film
+show $T/control.png control 90; send side; send control
 true
