@@ -34,7 +34,11 @@ as_agent_in_background() { # as_agent_in_background <name> <command...>    outpu
 
 as_agent() { # as_agent <command...>    waits until it is done and prints its output
   as_agent_in_background once "$@"
-  while sudo launchctl print "gui/$agent_id/local.once" | grep -q "state = running"; do sleep 0.1; done
+  # Not "until it no longer runs": on a busy Mac it takes a moment to start.
+  for _ in $(seq 600); do
+    [[ "$(sudo launchctl print "gui/$agent_id/local.once")" == *"(never exited)"* ]] || break
+    sleep 0.1
+  done
   sleep 0.2
   sudo launchctl bootout "gui/$agent_id/local.once"
   cat "$shared/once.log" 2>/dev/null || true
