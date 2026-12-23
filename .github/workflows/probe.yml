@@ -9,7 +9,11 @@ jobs:
   probe:
     runs-on: macos-26-intel
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [system, own, both]
     steps:
       - uses: actions/checkout@v7
-      - run: probe/run.sh
+      - run: probe/run.sh ${{ matrix.how }}
         continue-on-error: true
