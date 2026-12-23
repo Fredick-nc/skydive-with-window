@@ -35,6 +35,7 @@ check "your pointer moves" "$(me where)" "211 212"
 check "the agent's stays where it was" "$(agent where)" "720 730"
 
 agent click 400 400
+check "after a click it is still there" "$(agent where)" "400 400"
 (for step in $(seq 40); do "$hands" move $((300 + step * 10)) 600; done) &
 agent type "你好 Skydive"
 wait $!

@@ -34,6 +34,12 @@ if a[1] == "app" {
     }
     withExtendedLifetime(menu) { app.run() }
 }
+if a[1] == "cover" { // something else than the Apple menu under the corner
+    let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    let w = NSPanel(contentRect: NSRect(x: 0, y: NSScreen.main!.frame.height - 16, width: 13, height: 16), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    w.level = .screenSaver; w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]; w.isOpaque = false; w.backgroundColor = NSColor.black.withAlphaComponent(0.01); w.ignoresMouseEvents = false; w.hidesOnDeactivate = false
+    w.orderFrontRegardless(); app.run()
+}
 let mode = a[2], count = Int(a[3])!, udp = socket(AF_INET, SOCK_DGRAM, 0)
 var client = sockaddr_in(); client.sin_family = sa_family_t(AF_INET); client.sin_port = in_port_t(5999).bigEndian; client.sin_addr.s_addr = inet_addr("127.0.0.1")
 func tell(_ s: String) { _ = withUnsafePointer(to: &client) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(udp, s, s.utf8.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } }
@@ -55,12 +61,13 @@ func post(_ t: CGEventType, _ p: CGPoint) {
 func move(_ from: CGPoint, _ to: CGPoint, _ n: Int = 12) { for i in 1...n { let k = Double(i) / Double(n); post(.mouseMoved, CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)); usleep(16_000) } }
 func click(_ p: CGPoint) { post(.leftMouseDown, p); usleep(50_000); post(.leftMouseUp, p) }
 let start = CGPoint(x: 700, y: 500), title = CGPoint(x: 66, y: 12), item = CGPoint(x: 80, y: 64)
+if mode.hasPrefix("free") { say("dissociated: \(CGAssociateMouseAndMouseCursorPosition(0).rawValue)") }
 say("=== \(mode), starts at \(at())")
 if mode == "legacy", legacy == nil { say("not there"); exit(0) }
 var after: [String] = []
 for n in 1...count {
     move(CGPoint(x: 800, y: 600), start); click(start); usleep(200_000); after.append(at())
-    move(start, title); click(title); usleep(400_000); move(title, item, 6); usleep(150_000); if n <= 3 { tell("save \(mode)-\(n)") }; usleep(100_000); click(item); usleep(900_000)
+    move(start, title); click(title); usleep(400_000); move(title, item, 6); usleep(150_000); if n % 5 == 0 { tell("save \(mode)-\(n)") }; usleep(100_000); click(item); usleep(900_000)
     for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cgSessionEventTap) }; usleep(200_000)
 }
 say("after a click: \(after)")
