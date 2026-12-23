@@ -4,8 +4,8 @@ name: Release
 # with Apple silicon, which most people have. When GitHub has none free, "Re-run failed jobs" goes on from there.
 on:
   push:
-    branches: [main]
-    paths: [Resources/Info.plist]
+    branches: [main, 'claude/**'] # TEMPORARY
+    paths: [Resources/Info.plist, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:
