@@ -45,7 +45,7 @@ check "the agent's is still where it clicked" "$(agent where)" "400 400"
 echo "--- Out of sight"
 open "/Applications/Skydive Window.app"; sleep 1
 me press 46 cmd # ⌘M
-sleep 2
+for _ in $(seq 20); do [ -n "$(me window)" ] || break; sleep 1; done
 check "the window is minimized" "$(me window)" ""
 agent type " works on"
 check_note "the agent works on" "你好 Skydive works on"
