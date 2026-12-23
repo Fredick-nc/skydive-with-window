@@ -1,7 +1,19 @@
-# Runs commands on the agent's desktop, as programs of its login session. To be sourced.
+# What the tests share: checks, two pairs of hands, and commands on the agent's desktop. To be sourced.
 
 agent_id="$(id -u skydive-window)"
 shared="/Users/Shared/Skydive Shared"
+hands="$shared/hands"
+[ -x "$hands" ] || swiftc -O -o "$hands" "$(dirname "${BASH_SOURCE[0]}")/hands.swift"
+
+me() { "$hands" "$@"; sleep 0.3; }
+agent() { as_agent "$hands" "$@"; }
+
+failures=0
+check() { # check <what> <actual> <expected>
+  if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1: [$2] instead of [$3]"; failures=$((failures + 1)); fi
+}
+
+# --- Commands on the agent's desktop, as programs of its login session
 
 as_agent_in_background() { # as_agent_in_background <name> <command...>    output in $shared/<name>.log
   local name=$1 plist

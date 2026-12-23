@@ -176,7 +176,7 @@ FREEFALL
 ## 文档
 
 - [设计说明](docs/design.md):问题的根源、实测数据、方案比较、协议细节、模块划分、验证状态
-- [端到端测试](Tests/EndToEnd/Desktop/run.sh):在真实的 macOS 上证明两边互不干扰,也是了解它如何工作的最快方式
+- [端到端测试](Tests/EndToEnd/separation.sh):在真实的 macOS 上证明两边互不干扰,也是了解它如何工作的最快方式
 
 ## 社区
 

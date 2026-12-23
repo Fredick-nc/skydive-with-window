@@ -1,0 +1,32 @@
+#!/bin/bash
+# Turning the desktop off and removing it leaves nothing behind.
+#
+# usage: leaving.sh    (last: the account is gone afterwards)
+set -euo pipefail
+source "$(dirname "$0")/helpers.sh"
+
+echo "--- Turn off"
+osascript >/dev/null <<'S'
+tell application "System Events" to tell process "Skydive Window"
+  set frontmost to true
+  ignoring application responses
+    click menu item "Turn Off…" of menu 1 of menu bar item "Desktop" of menu bar 1
+  end ignoring
+  delay 2
+  click button "Turn Off" of window 1
+end tell
+S
+for _ in $(seq 30); do pgrep -u "$agent_id" -x Dock >/dev/null || break; sleep 1; done
+check "the agent is logged out" "$(pgrep -u "$agent_id" -x Dock || echo out)" out
+check "and the app still runs" "$(pgrep -u "$(id -u)" -x SkydiveWindow >/dev/null && echo yes)" yes
+
+echo "--- Remove"
+osascript -e 'quit app "Skydive Window"'
+sudo /bin/sh "/Applications/Skydive Window.app/Contents/Resources/remove-desktop.sh" skydive-window
+check "the account is gone" "$(id -u skydive-window 2>/dev/null || echo gone)" gone
+check "with its files" "$(sudo ls /Users/skydive-window 2>/dev/null || echo gone)" gone
+check "and what was installed for it" "$(ls "/Library/Application Support/Skydive Window" "/Library/LaunchDaemons/io.github.fredick-nc.skydive-window.firewall.plist" 2>/dev/null || echo gone)" gone
+check "the firewall rules too" "$(sudo pfctl -a com.apple/skydive-window -s rules 2>/dev/null | wc -l | tr -d ' ')" 0
+check "the shared folder stays" "$(ls -d "$shared")" "$shared"
+
+[ $failures = 0 ] || exit 1

@@ -49,5 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: make install
-      - run: Tests/EndToEnd/Desktop/prepare.sh
-      - run: Tests/EndToEnd/Desktop/run.sh
+      - run: Tests/EndToEnd/prepare.sh
+      - run: Tests/EndToEnd/separation.sh
+      - run: Tests/EndToEnd/freefall.sh
+      - run: Tests/EndToEnd/leaving.sh

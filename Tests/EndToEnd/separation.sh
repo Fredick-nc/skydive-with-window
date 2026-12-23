@@ -2,20 +2,11 @@
 # Two people at one Mac: checks on a real macOS that the person and the agent do not get in each other's way.
 # Everything is real but the hands: the installed app, the second account, both desktops and both pointers.
 #
-# usage: run.sh    (after prepare.sh)
+# usage: separation.sh    (after prepare.sh)
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"
-source "$here/agent.sh"
-hands="$shared/hands"
-note="$shared/note.txt"
-swiftc -O -o "$hands" "$here/hands.swift"
+source "$(dirname "$0")/helpers.sh"
 
-failures=0
-check() { # check <what> <actual> <expected>
-  if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1: [$2] instead of [$3]"; failures=$((failures + 1)); fi
-}
-me() { "$hands" "$@"; sleep 0.3; }
-agent() { as_agent "$hands" "$@"; }
+note="$shared/note.txt"
 content() { sleep 0.5; cat "$note" 2>/dev/null || true; }
 look_away() { open -a Finder; sleep 1; }
 
@@ -75,7 +66,7 @@ check "but not closed" "$(content)" "你好 Skydive works on!"
 open "/Applications/Skydive Window.app"
 await_desktop
 check "they go on when it is back" "$(state_of note)" S
-pkill -9 -x SkydiveWindow -U "$(id -u)"
+pkill -9 -U "$(id -u)" -x SkydiveWindow
 sleep 1
 check "even after a crash nothing of the agent's runs unguarded" "$(state_of note)" T
 open "/Applications/Skydive Window.app"

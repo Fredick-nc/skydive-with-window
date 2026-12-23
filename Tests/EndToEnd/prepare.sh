@@ -34,7 +34,13 @@ allow() { # allow <service> <bundle id or path> <0 for a bundle id, 1 for a path
 allow Accessibility "$id" 0
 allow ScreenCapture com.apple.screensharing.agent 0
 allow PostEvent com.apple.screensharing.agent 0
-allow Accessibility "/Users/Shared/Skydive Shared/hands" 1 # the stand-in for the agent, see run.sh
+
+# And what an agent is allowed when it is set up: the test's own one and Freefall
+for agent in hands freefall/app/build/freefall-client; do
+  allow Accessibility "/Users/Shared/Skydive Shared/$agent" 1
+  allow ScreenCapture "/Users/Shared/Skydive Shared/$agent" 1
+done
+
 sudo launchctl enable system/com.apple.screensharing
 sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist
 
