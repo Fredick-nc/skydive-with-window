@@ -5,6 +5,7 @@
 // hands move X Y                 moves it there
 // hands move X Y hid             moves it there with IOHIDPostEvent, the other way Skydive offers
 // hands click X Y [COUNT]        clicks there
+// hands astray COUNT             clicks at COUNT places around 500,400 and prints how often the pointer did not stay there
 // hands sweep X Y SECONDS        moves to and fro there, as fast as a real hand
 // hands type TEXT                types
 // hands press KEYCODE [cmd]      presses one key
@@ -45,6 +46,16 @@ func click(_ point: CGPoint, count: Int) {
         mouse(.leftMouseDown, point, clicks: click)
         mouse(.leftMouseUp, point, clicks: click)
     }
+}
+
+func astray(_ count: Int) -> Int {
+    (0..<count).filter { step in
+        let point = CGPoint(x: 340 + step * 37 % 400, y: 350 + step * 23 % 110)
+        click(point, count: 1)
+        usleep(400_000)
+        let place = CGEvent(source: nil)!.location
+        return hypot(place.x - point.x, place.y - point.y) > 1
+    }.count
 }
 
 func press(_ key: CGKeyCode, _ flags: CGEventFlags = [], text: String? = nil) {
@@ -109,6 +120,7 @@ case "where":
     let point = CGEvent(source: nil)!.location
     print(Int(point.x), Int(point.y))
 case "move", "click", "sweep": perform(arguments) { $0 }
+case "astray": print(astray(Int(arguments[1])!))
 case "type": for character in arguments[1] { press(0, text: String(character)) }
 case "press": press(CGKeyCode(arguments[1])!, arguments.count > 2 ? .maskCommand : [])
 case "window": if let frame = appWindow() { print(Int(frame.minX), Int(frame.minY), Int(frame.width), Int(frame.height)) }

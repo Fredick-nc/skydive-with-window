@@ -20,6 +20,18 @@ final class RenewedEventTests: XCTestCase {
         XCTAssertTrue(renewed.flags.contains(.maskShift))
     }
 
+    func testBringingThePointerBackKeepsTheButtonDown() throws {
+        for (type, move) in [(CGEventType.mouseMoved, CGEventType.mouseMoved), (.leftMouseUp, .mouseMoved), (.rightMouseDown, .rightMouseDragged)] {
+            let event = try XCTUnwrap(CGEvent(
+                mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 5, y: 6), mouseButton: .right))
+            event.setIntegerValueField(.eventSourceUserData, value: 4242)
+            let back = try XCTUnwrap(event.moveToSamePlace())
+            XCTAssertEqual(back.type, move)
+            XCTAssertEqual(back.location, CGPoint(x: 5, y: 6))
+            XCTAssertEqual(back.getIntegerValueField(.eventSourceUserData), 4242, "without its mark an agent takes it for the person's")
+        }
+    }
+
     func testTextStaysAsTyped() throws {
         let key = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 8, keyDown: true))
         key.keyboardSetUnicodeString(stringLength: 1, unicodeString: Array("ç".utf16))

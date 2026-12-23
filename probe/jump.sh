@@ -13,7 +13,7 @@ as_agent_in_background watch "$jump" watch; sleep 2
 echo "### as in the test"; for _ in 1 2 3; do
   agent click 400 400; (for step in $(seq 40); do "$hands" move $((300 + step * 10)) 600; done) &
   agent type "你好 Skydive"; wait $!; echo "at $(agent where)"; done
-for phase in click type process type; do echo "### $phase"; as_agent "$jump" run $phase 60; done
-echo "### type while the person moves"; "$hands" sweep 600 900 75 & as_agent "$jump" run type 60; wait $!
+for run in "click 100" "type 60" "click 100" "type 60"; do echo "### $run"; as_agent "$jump" run $run; done
+echo "### type while the person moves"; "$hands" sweep 600 900 60 & as_agent "$jump" run type 60; wait $!
 echo "### what happened"; cat "$shared/watch.log"; ps -o pid,comm -u "$agent_id" | grep -iE 'SkydiveWindow|WindowServer|loginwindow|screensharing|hands|freefall'
 true

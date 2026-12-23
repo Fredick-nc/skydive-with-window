@@ -19,7 +19,7 @@ public final class InputRelay {
         while true {
             // Without the app nobody keeps the agent's events away from the person, so the agent has to wait.
             programs.stop()
-            guard isCalling(listener) else { continue }
+            guard hasNews(listener, within: 1000) else { continue }
             let caller = LocalSocket(descriptor: accept(listener, nil, nil))
             guard caller.peerUserID == ownerID else { continue }
             programs.goOn()
@@ -30,11 +30,21 @@ public final class InputRelay {
     }
 
     private func serve(_ caller: LocalSocket) {
-        while let message = try? InputMessage.receive(from: caller) {
-            switch message {
-            // At this level an event stays in the login session of the program that posts it.
-            case .event(let event): event.renewed().post(tap: .cgSessionEventTap)
-            case .logOut: programs.logOut()
+        var pointer = PointerKeeper()
+        while true {
+            guard hasNews(caller.descriptor, within: pointer.pause) else {
+                pointer.check()
+                continue
+            }
+            switch try? InputMessage.receive(from: caller) {
+            case .event(let event):
+                // At this level an event stays in the login session of the program that posts it.
+                event.renewed().post(tap: .cgSessionEventTap)
+                pointer.follow(event)
+            case .logOut:
+                programs.logOut()
+            case nil:
+                return
             }
         }
     }
@@ -49,9 +59,9 @@ public final class InputRelay {
         return listener
     }
 
-    /// Waits up to a second.
-    private func isCalling(_ listener: Int32) -> Bool {
-        var request = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
-        return poll(&request, 1, 1000) > 0
+    /// Whether there is something to read, or the other side has left. Waits without a limit if it is negative.
+    private func hasNews(_ descriptor: Int32, within milliseconds: Int32) -> Bool {
+        var request = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+        return poll(&request, 1, milliseconds) > 0
     }
 }

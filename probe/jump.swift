@@ -15,7 +15,7 @@ var last = CGPoint.zero
 func look() {
     let now = at(); guard now != last else { return }
     note("   location \(text(last)) -> \(text(now))"); last = now
-    if now.x <= 10, now.y <= 10, more == 0, reports < 12 { reports += 1; print("*** jump \(reports)"); ring.forEach { print($0) }; ring = []; more = 14 }
+    if now.x <= 10, now.y <= 10, more == 0, reports < 40 { reports += 1; print("*** jump \(reports)"); ring.forEach { print($0) }; ring = []; more = 14 }
 }
 if a[1] == "watch" {
     let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: CGEventMask.max, callback: { _, type, e, _ in
@@ -31,18 +31,17 @@ func post(_ e: CGEvent?) { e?.post(tap: .cghidEventTap); usleep(30_000) }
 func mouse(_ t: CGEventType, _ p: CGPoint) { post(CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)) }
 if a[1] == "where" { print(text(at())); exit(0) }
 let phase = a[2], count = Int(a[3])!
-var jumps: [String: Int] = [:], back = 0
+var stuck: [String] = [], late: [Int] = []
 for n in 0..<count {
     let p = CGPoint(x: 340 + n * 37 % 400, y: 350 + n * 23 % 110)
-    var moment: String?
-    func look(_ step: String) { let now = at(); if moment == nil, abs(now.x - p.x) > 1 || abs(now.y - p.y) > 1 { moment = "\(step) \(text(now))"; say("\(phase) \(n): after \(step) at \(text(now)) instead of \(text(p))") } }
-    mouse(.mouseMoved, p); usleep(60_000); look("move")
-    mouse(.leftMouseDown, p); look("down"); mouse(.leftMouseUp, p); look("up")
+    func isThere() -> Bool { let now = at(); return abs(now.x - p.x) <= 1 && abs(now.y - p.y) <= 1 }
+    mouse(.mouseMoved, p); let since = Date(); var there: Int?
+    func look() { if isThere() { if there == nil { there = Int(Date().timeIntervalSince(since) * 1000) } } else { there = nil } }
+    mouse(.leftMouseDown, p); look(); mouse(.leftMouseUp, p); look()
     if phase == "type" { for c in ["a", "你", "k", " "] { for down in [true, false] {
-        let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down); e?.flags = []; e?.keyboardSetUnicodeString(stringLength: c.utf16.count, unicodeString: Array(c.utf16)); post(e); look("key")
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down); e?.flags = []; e?.keyboardSetUnicodeString(stringLength: c.utf16.count, unicodeString: Array(c.utf16)); post(e); look()
     } } }
-    if phase == "process" { let c = Process(); c.executableURL = URL(fileURLWithPath: a[0]); c.arguments = ["where"]; try? c.run(); c.waitUntilExit(); look("process") }
-    for _ in 0..<12 { usleep(25_000); look("waiting") }
-    if let moment { jumps[moment, default: 0] += 1; if abs(at().x - p.x) <= 1 { back += 1 } }
+    for _ in 0..<150 { usleep(2_000); look() }
+    if let there { late.append(there) } else { stuck.append("\(n) at \(text(at()))"); say("stuck: \(phase) \(stuck.last!)") }
 }
-say("== \(phase): \(jumps.values.reduce(0, +)) of \(count) jumped \(jumps), \(back) came back by themselves")
+say("== \(phase): \(stuck.count) of \(count) stuck; for good in place after ms: \(late.sorted().suffix(8))")

@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: probe (${{ matrix.os }}-21-${{ matrix.name }})
+    name: probe (${{ matrix.os }}-22-${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
