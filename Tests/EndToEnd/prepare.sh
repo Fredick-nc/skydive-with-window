@@ -49,8 +49,10 @@ for agent in /Library/LaunchAgents/*.plist; do
   sudo launchctl disable "user/$(id -u "$account")/$(plutil -extract Label raw "$agent")"
 done
 
-# In GitHub's image of macOS 26 the program that has the icons crashes at every start, and macOS starts it less and
-# less often. Until it does, everything that needs an icon hangs, dialogs for example. So it is started all the time.
-# Now and then the request hangs too.
-icons="gui/$(id -u)/com.apple.iconservices.iconservicesagent"
-nohup bash -c "while true; do launchctl kickstart $icons & sleep 5; kill \$!; done" >/dev/null 2>&1 &
+# Metal in macOS 26 refuses the graphics of GitHub's virtual Macs, so the program that draws icons crashes at every
+# start, and everything that needs an icon hangs, dialogs for example. Without it macOS shows plain icons at once.
+if [[ "$(sw_vers -productVersion)" == 26.* ]]; then
+  icons=com.apple.iconservices.iconservicesagent
+  launchctl bootout "gui/$(id -u)/$icons"
+  sudo launchctl disable "user/$(id -u "$account")/$icons"
+fi
