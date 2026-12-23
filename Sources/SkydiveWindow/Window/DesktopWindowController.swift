@@ -8,6 +8,7 @@ import SwiftUI
 final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     /// Room around the desktop's screen for the mode border, and for grabbing the window edge to resize.
     private static let margin: CGFloat = 4
+    private static let firstSize = NSSize(width: 1120, height: 630)
 
     private let session: DesktopSession
     private let desktopScreen = DesktopScreen(frame: .zero)
@@ -19,7 +20,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     init(session: DesktopSession) {
         self.session = session
         statusPane = NSHostingView(rootView: StatusPane(session: session))
-        desktopWindow = DesktopWindow(desktopScreen: desktopScreen, contentRect: NSRect(x: 0, y: 0, width: 1120, height: 630))
+        desktopWindow = DesktopWindow(desktopScreen: desktopScreen, contentRect: NSRect(origin: .zero, size: Self.firstSize))
         super.init(window: desktopWindow)
         configureWindow()
         configureContent()
@@ -58,8 +59,6 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         desktopWindow.contentMinSize = NSSize(width: 800, height: 450)
         desktopWindow.collectionBehavior = .fullScreenPrimary
         desktopWindow.delegate = self
-        desktopWindow.center()
-        desktopWindow.setFrameAutosaveName("Desktop")
         desktopWindow.onControlRequest = { [weak self] in self?.desktopWindow.takeControl() }
         desktopWindow.onInputModeChange = { [weak self] _ in
             self?.showInputMode()
@@ -70,6 +69,10 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         toolbar.delegate = self
         toolbar.displayMode = .iconAndLabel
         desktopWindow.toolbar = toolbar
+        // The toolbar has changed the size.
+        desktopWindow.setContentSize(Self.firstSize)
+        desktopWindow.center()
+        desktopWindow.setFrameAutosaveName("Desktop")
         controlItem.autovalidates = false // the phase decides, see show(_:)
         controlItem.target = self
         controlItem.action = #selector(controlItemClicked)

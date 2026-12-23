@@ -131,4 +131,36 @@ final class DesktopWindowTests: XCTestCase {
         XCTAssertEqual(find(NSPoint(x: 0, y: 0)), CGPoint(x: 0, y: 1079))
         XCTAssertEqual(find(NSPoint(x: 1920, y: 540)), CGPoint(x: 1919, y: 0))
     }
+
+    // MARK: Events for the other desktop
+
+    func testAnEventForTheDesktopSaysTheSameButNotWhoItWasFor() throws {
+        let click = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: .zero, mouseButton: .center))
+        click.setIntegerValueField(.mouseEventClickState, value: 2)
+        click.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: 77)
+        click.flags = .maskShift
+        let passedOn = try XCTUnwrap(click.forDesktop(at: CGPoint(x: 5, y: 6)))
+        XCTAssertEqual(passedOn.type, .otherMouseDown)
+        XCTAssertEqual(passedOn.location, CGPoint(x: 5, y: 6))
+        XCTAssertEqual(passedOn.getIntegerValueField(.mouseEventButtonNumber), 2)
+        XCTAssertEqual(passedOn.getIntegerValueField(.mouseEventClickState), 2)
+        XCTAssertEqual(passedOn.getIntegerValueField(.mouseEventWindowUnderMousePointer), 0)
+        XCTAssertTrue(passedOn.flags.contains(.maskShift))
+    }
+
+    func testTypedTextIsPassedOnAsTyped() throws {
+        let key = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 8, keyDown: true))
+        key.keyboardSetUnicodeString(stringLength: 1, unicodeString: Array("ç".utf16))
+        let passedOn = try XCTUnwrap(key.forDesktop(at: .zero))
+        XCTAssertEqual(passedOn.getIntegerValueField(.keyboardEventKeycode), 8)
+        XCTAssertEqual(NSEvent(cgEvent: passedOn)?.characters, "ç")
+    }
+
+    func testScrollingIsPassedOnAsFar() throws {
+        let scroll = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: -12, wheel2: 5, wheel3: 0))
+        let passedOn = try XCTUnwrap(scroll.forDesktop(at: .zero))
+        for field in [CGEventField.scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2, .scrollWheelEventIsContinuous] {
+            XCTAssertEqual(passedOn.getIntegerValueField(field), scroll.getIntegerValueField(field))
+        }
+    }
 }
