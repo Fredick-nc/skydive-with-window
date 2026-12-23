@@ -36,7 +36,7 @@ func moveWithIOHID(_ point: CGPoint) {
     IOHIDPostEvent(
         system, UInt32(NX_MOUSEMOVED), IOGPoint(x: Int16(point.x), y: Int16(point.y)), &data, UInt32(kNXEventDataVersion), 0,
         IOOptionBits(kIOHIDSetCursorPosition))
-    usleep(30_000)
+    usleep(500_000) // On a busy Mac the event is lost if its sender quits at once.
 }
 
 func click(_ point: CGPoint, count: Int) {
