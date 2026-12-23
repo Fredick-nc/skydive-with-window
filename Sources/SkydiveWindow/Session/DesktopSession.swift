@@ -1,158 +1,141 @@
-import AVFoundation
 import Combine
-import DesktopCore
-import DesktopVM
+import DesktopAccount
+import DesktopLink
 import Foundation
 
-/// The single owner of the desktop's life. The window and the menus read `phase` and call these actions.
+enum DesktopPhase: Equatable {
+    case settingUp(next: SetupStep)
+    case off
+    case starting
+    case running
+    case failed(String)
+}
+
+/// The single owner of the connection to the agent's desktop. The window and the menus read `phase` and call
+/// these actions.
 @MainActor
 final class DesktopSession: ObservableObject {
-    @Published private(set) var phase: DesktopPhase
-    private(set) var machine: DesktopMachine?
-    let sharedFolder: SharedFolder
+    private static let checkInterval = Duration.seconds(1)
+    /// The first login of a new account takes macOS a while.
+    private static let startLimit = Duration.seconds(180)
 
-    private let bundle: DesktopBundle
-    private var creation: Task<Void, Never>?
-    /// Keeps App Nap from slowing the desktop down while its window is minimized or covered.
+    @Published private(set) var phase = DesktopPhase.off
+    private(set) var screen: ScreenConnection?
+    var onPictureChange: (() -> Void)?
+
+    private var inputGuard: InputGuard?
+    private var link: InputLink?
+    /// Keeps App Nap from slowing the hand-over down while the window is minimized or covered.
     private var activity: NSObjectProtocol?
 
-    init(bundle: DesktopBundle, sharedFolder: SharedFolder) {
-        self.bundle = bundle
-        self.sharedFolder = sharedFolder
-        phase = bundle.isCreated ? .off : .notCreated
+    // MARK: Setting up
+
+    func perform(_ step: SetupStep) {
+        do { try step.perform() } catch SetupError.cancelled {} catch { phase = .failed(describe(error)) }
     }
 
-    // MARK: Creating
-
-    var host: HostResources {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let free = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
-        // An image that is already here does not need its space again.
-        let downloaded = try? bundle.restoreImage.resourceValues(forKeys: [.fileSizeKey]).fileSize
-        return HostResources(
-            cpuCount: ProcessInfo.processInfo.activeProcessorCount,
-            memoryBytes: ProcessInfo.processInfo.physicalMemory,
-            freeDiskBytes: UInt64(max(0, free ?? 0)) + UInt64(downloaded ?? 0))
-    }
-
-    func create(microphone: Bool) {
-        // Creating starts from an empty disk, so it must never run over a desktop that already exists.
-        guard creation == nil, !bundle.isCreated else { return }
-        phase = .creating(.findingImage)
-        beginActivity()
-        creation = Task {
-            defer { creation = nil }
-            do {
-                try prepareSharedFolder()
-                let installer = DesktopInstaller(bundle: bundle, sharedFolder: sharedFolder, host: host, microphone: microphone)
-                try await installer.run { [weak self] stage in
-                    guard let self, case .creating = phase else { return }
-                    phase = .creating(stage)
-                }
-                await powerOn()
-            } catch {
-                endActivity()
-                phase = Task.isCancelled ? .notCreated : .failed(describe(error))
-            }
+    func removeDesktop() async {
+        await disconnect()
+        do {
+            try AccountSetup.remove(prompt: L("Skydive Window removes the agent's account and everything in it."))
+            waitForSetup()
+        } catch SetupError.cancelled {
+            phase = .off
+        } catch {
+            phase = .failed(describe(error))
         }
     }
 
-    /// Returns once the partial download is safely on disk, ready to be continued later.
-    func cancelCreation() async {
-        creation?.cancel()
-        await creation?.value
+    /// The person does most steps in System Settings, so the only way to notice is to look.
+    private func waitForSetup() {
+        Task {
+            while let step = SetupStep.allCases.first(where: { !$0.isDone }) {
+                if phase != .settingUp(next: step) { phase = .settingUp(next: step) }
+                try? await Task.sleep(for: Self.checkInterval)
+                guard case .settingUp = phase else { return }
+            }
+            await powerOn()
+        }
     }
 
     // MARK: Running
 
     func powerOn() async {
+        guard phase != .starting, phase != .running else { return }
+        guard SetupStep.allCases.allSatisfy(\.isDone), let userID = AgentAccount.userID, let password = AgentAccount.password else {
+            return waitForSetup()
+        }
         phase = .starting
-        beginActivity()
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "The agent is working")
         do {
-            try prepareSharedFolder()
-            if try bundle.loadManifest().microphone { _ = await AVCaptureDevice.requestAccess(for: .audio) }
-            let machine = try DesktopMachine(bundle: bundle, sharedFolder: sharedFolder)
-            machine.onStop = { [weak self] error in self?.turnedOff(error) }
-            try await machine.start()
-            self.machine = machine
+            let screen = try await Task.detached { try ScreenConnection(account: AgentAccount.name, password: password) }.value
+            self.screen = screen
+            screen.start(
+                onChange: { [weak self] in DispatchQueue.main.async { self?.onPictureChange?() } },
+                onEnd: { [weak self] error in Task { @MainActor in await self?.ended(screen, error) } })
+
+            let link = InputLink(path: Installation.relaySocket, relayUserID: userID)
+            let inputGuard = InputGuard(against: userID) { link.send($0) }
+            guard inputGuard.start() else { throw SetupError.failed(L("The app is no longer allowed to use Accessibility.")) }
+            self.link = link
+            self.inputGuard = inputGuard
+            try await open(link)
             phase = .running
         } catch {
-            turnedOff(error)
+            await disconnect()
+            phase = .failed(describe(error))
         }
     }
 
-    func suspend() async throws {
-        guard let machine, phase == .running else { return }
-        phase = .suspending
-        do {
-            try await machine.suspend()
-            turnedOff(nil)
-        } catch {
-            phase = .running
-            throw error
+    /// The relay is among the first programs of the agent's login session, but the session has to be there first.
+    private func open(_ link: InputLink) async throws {
+        let deadline = ContinuousClock.now + Self.startLimit
+        while true {
+            do {
+                return try link.open { [weak self] in Task { @MainActor in await self?.ended(link, LinkError.closed) } }
+            } catch LinkError.notListening where ContinuousClock.now < deadline {
+                try await Task.sleep(for: Self.checkInterval)
+            }
         }
     }
 
-    func forceOff() async {
-        guard let machine else { return }
-        do {
-            try await machine.forceStop()
-            turnedOff(nil)
-        } catch {
-            turnedOff(error)
-        }
+    /// Ends the agent's login session. Its programs are closed.
+    func turnOff() async {
+        link?.logOut()
+        await disconnect()
+        phase = .off
     }
 
-    /// Back to the last state that makes sense, for the Retry button.
-    func retry() async {
-        if bundle.isCreated { await powerOn() } else { phase = .notCreated }
-    }
-
-    private func turnedOff(_ error: Error?) {
-        machine = nil
-        endActivity()
-        phase = error.map { .failed(describe($0)) } ?? .off
-    }
-
-    // MARK: Microphone
-
-    /// The microphone is part of the virtual hardware, so it can only change while the desktop is shut down.
-    /// A suspended session still expects the old hardware.
-    var canChangeMicrophone: Bool { phase == .off && bundle.sessionToRestore == nil }
-
-    var microphone: Bool { (try? bundle.loadManifest().microphone) ?? false }
-
-    func setMicrophone(_ enabled: Bool) throws {
-        var manifest = try bundle.loadManifest()
-        manifest.microphone = enabled
-        try bundle.save(manifest)
-    }
-
-    // MARK: Helpers
-
-    private func prepareSharedFolder() throws {
-        guard let script = Bundle.main.url(forResource: "Prepare Skydive", withExtension: "command") else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        try sharedFolder.prepare(guestScript: script)
-    }
-
-    private func beginActivity() {
-        guard activity == nil else { return }
-        activity = ProcessInfo.processInfo.beginActivity(
-            options: .userInitiatedAllowingIdleSystemSleep, reason: "The agent's desktop is running")
-    }
-
-    private func endActivity() {
+    /// The agent's programs are stopped until there is a new link.
+    func disconnect() async {
+        // Connections that end on purpose are forgotten first, so that `ended` does not take it for a failure.
+        let (link, inputGuard, screen) = (link, inputGuard, screen)
+        (self.link, self.inputGuard, self.screen) = (nil, nil, nil)
+        screen?.close()
+        // The guard has to stand until the agent has stopped.
+        await link?.close()
+        inputGuard?.stop()
         activity.map(ProcessInfo.processInfo.endActivity)
         activity = nil
     }
 
+    private func ended(_ connection: AnyObject, _ error: Error) async {
+        guard connection === screen || connection === link else { return }
+        await disconnect()
+        phase = .failed(describe(error))
+    }
+
+    func passOn(_ event: CGEvent) { link?.send(event) }
+
     private func describe(_ error: Error) -> String {
-        switch error as? DesktopError {
-        case .unsupportedMachine: return L("This version of macOS cannot run the desktop. Update macOS and try again.")
-        case .downloadFailed(let status): return L("Apple's server answered with an error (%d). Try again later.", status)
-        case nil: return error.localizedDescription
+        switch error {
+        case LinkError.notListening: L("The agent's desktop does not answer.")
+        case LinkError.screenNotShared: L("macOS does not share the screen. Turn Screen Sharing off and on again in System Settings.")
+        case LinkError.accessDenied: L("The agent's account may not use Screen Sharing.")
+        case LinkError.closed: L("The connection to the agent's desktop has ended.")
+        case LinkError.unexpected(let detail): L("This version of macOS answers in an unexpected way: %@", detail)
+        case SetupError.failed(let message): message
+        default: error.localizedDescription
         }
     }
 }

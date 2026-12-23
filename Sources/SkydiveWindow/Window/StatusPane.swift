@@ -1,19 +1,15 @@
-import DesktopCore
 import SwiftUI
 
 /// What the window shows while there is no desktop to look at.
 struct StatusPane: View {
     @ObservedObject var session: DesktopSession
-    @State private var microphone = false
 
     var body: some View {
         VStack(spacing: 20) {
             switch session.phase {
-            case .notCreated: welcome
-            case .creating(let stage): creating(stage)
+            case .settingUp(let next): setup(next)
             case .off: off
             case .starting: ProgressView(L("Starting the desktop…"))
-            case .suspending: ProgressView(L("Saving the desktop…"))
             case .failed(let message): failed(message)
             case .running: EmptyView()
             }
@@ -23,40 +19,40 @@ struct StatusPane: View {
         .padding(32)
     }
 
-    private var welcome: some View {
-        let host = session.host
-        return Group {
+    // MARK: Setting up
+
+    private func setup(_ next: SetupStep) -> some View {
+        Group {
             header("macwindow.on.rectangle", L("Give Skydive a desktop of its own"))
-            Text(L("Skydive gets a second Mac inside this window, with its own mouse and keyboard. Yours stay yours."))
+            Text(L("Skydive works in this window, with its own mouse and keyboard. Yours stay yours."))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 8) {
-                requirement(host.hasEnoughDisk, L("%@ of free disk space", size(HostResources.requiredDiskBytes)),
-                            detail: L("%@ available", size(host.freeDiskBytes)))
-                requirement(host.hasComfortableMemory, L("%@ of memory recommended", size(HostResources.comfortableMemoryBytes)),
-                            detail: L("this Mac has %@", size(host.memoryBytes)))
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(Array(SetupStep.allCases.enumerated()), id: \.element) { index, step in
+                    row(index + 1, step, isNext: step == next, isDone: step.isDone)
+                }
             }
-            Toggle(L("Let the desktop hear the microphone, for voice commands"), isOn: $microphone)
-            Button(L("Create Desktop")) { session.create(microphone: microphone) }
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent)
-                .disabled(!host.hasEnoughDisk)
-            Text(L("Downloads macOS from Apple once, more than 10 GB."))
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func creating(_ stage: CreationStage) -> some View {
-        Group {
-            header("arrow.down.circle", L("Creating the desktop"))
-            ProgressView(value: stage.fraction) { Text(title(of: stage)) }
-            Text(L("This happens once. You can minimize the window and carry on with your work."))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button(L("Cancel")) { Task { await session.cancelCreation() } }
+    private func row(_ number: Int, _ step: SetupStep, isNext: Bool, isDone: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle")
+                .font(.title2)
+                .foregroundStyle(isDone ? .green : isNext ? .accentColor : .secondary)
+                .accessibilityLabel(isDone ? L("Done") : L("Not done yet"))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(step.title).font(.headline).foregroundStyle(isNext || isDone ? .primary : .secondary)
+                if isNext {
+                    Text(step.explanation).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button(step.action) { session.perform(step) }.buttonStyle(.borderedProminent)
+                }
+            }
         }
     }
+
+    // MARK: Other states
 
     private var off: some View {
         Group {
@@ -71,7 +67,7 @@ struct StatusPane: View {
         Group {
             header("exclamationmark.triangle", L("Something went wrong"))
             Text(message).multilineTextAlignment(.center).textSelection(.enabled)
-            Button(L("Try Again")) { Task { await session.retry() } }.controlSize(.large)
+            Button(L("Try Again")) { Task { await session.powerOn() } }.controlSize(.large)
         }
     }
 
@@ -81,29 +77,32 @@ struct StatusPane: View {
             Text(title).font(.title2.bold())
         }
     }
+}
 
-    private func requirement(_ isMet: Bool, _ title: String, detail: String) -> some View {
-        Label {
-            Text(title) + Text(verbatim: "  ") + Text(detail).foregroundStyle(.secondary)
-        } icon: {
-            Image(systemName: isMet ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(isMet ? .green : .orange)
-                .accessibilityLabel(isMet ? L("Met") : L("Not met"))
+extension SetupStep {
+    fileprivate var title: String {
+        switch self {
+        case .moveToApplications: L("Put the app in the Applications folder")
+        case .createAccount: L("Create the agent's account")
+        case .allowControl: L("Allow Accessibility")
+        case .turnOnScreenSharing: L("Turn on Screen Sharing")
         }
     }
 
-    private func title(of stage: CreationStage) -> String {
-        switch stage {
-        case .findingImage:
-            return L("Looking for the right version of macOS…")
-        case .downloading(let received, let total):
-            return L("Downloading macOS from Apple: %@ of %@", size(UInt64(received)), size(UInt64(max(0, total))))
-        case .installing(let fraction):
-            return L("Installing macOS: %d%%", Int(fraction * 100))
+    fileprivate var explanation: String {
+        switch self {
+        case .moveToApplications: L("Both accounts have to be able to open it. Move it there, then open it again.")
+        case .createAccount: L("An ordinary account without administrator rights. macOS asks for your password once.")
+        case .allowControl: L("So the app can keep the agent's mouse and keyboard away from yours.")
+        case .turnOnScreenSharing: L("It brings the agent's desktop into this window. Other computers cannot reach it.")
         }
     }
 
-    private func size(_ bytes: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .memory)
+    fileprivate var action: String {
+        switch self {
+        case .moveToApplications: L("Show in Finder")
+        case .createAccount: L("Create Account…")
+        case .allowControl, .turnOnScreenSharing: L("Open System Settings")
+        }
     }
 }

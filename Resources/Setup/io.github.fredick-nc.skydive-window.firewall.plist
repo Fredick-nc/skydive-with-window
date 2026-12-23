@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Firewall rules do not survive a restart, so this loads them again each time. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.fredick-nc.skydive-window.firewall</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/sbin/pfctl</string>
+		<string>-E</string>
+		<string>-a</string>
+		<string>com.apple/skydive-window</string>
+		<string>-f</string>
+		<string>/Library/Application Support/Skydive Window/this-mac-only.pf</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>

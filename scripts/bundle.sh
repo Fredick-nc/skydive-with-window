@@ -11,8 +11,9 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
-cp -R Resources/zh-Hans.lproj Resources/Guest/ "$app/Contents/Resources/"
+cp -R Resources/zh-Hans.lproj Resources/Setup/ "$app/Contents/Resources/"
 
-# The virtualization entitlement only takes effect on a signed app. Ad hoc is enough to run locally.
-codesign --force --sign - --entitlements Resources/SkydiveWindow.entitlements "$app"
+# Ad hoc is enough to run locally. The Accessibility permission belongs to the signature, so it has to be given
+# again after every build.
+codesign --force --sign - "$app"
 echo "Built $app"

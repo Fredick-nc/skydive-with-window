@@ -1,17 +1,15 @@
 import AppKit
 import Combine
-import DesktopCore
 import SwiftUI
-import Virtualization
 
 /// Shows the desktop while it runs and the status pane otherwise, and makes the input mode visible.
 @MainActor
 final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
-    /// Room around the guest screen for the mode border, and for grabbing the window edge to resize.
+    /// Room around the desktop's screen for the mode border, and for grabbing the window edge to resize.
     private static let margin: CGFloat = 4
 
     private let session: DesktopSession
-    private let guestScreen = GuestScreen()
+    private let desktopScreen = DesktopScreen(frame: .zero)
     private let desktopWindow: DesktopWindow
     private let statusPane: NSView
     private let controlItem = NSToolbarItem(itemIdentifier: .control)
@@ -20,10 +18,12 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     init(session: DesktopSession) {
         self.session = session
         statusPane = NSHostingView(rootView: StatusPane(session: session))
-        desktopWindow = DesktopWindow(guestScreen: guestScreen, contentRect: NSRect(x: 0, y: 0, width: 1120, height: 700))
+        desktopWindow = DesktopWindow(desktopScreen: desktopScreen, contentRect: NSRect(x: 0, y: 0, width: 1120, height: 630))
         super.init(window: desktopWindow)
         configureWindow()
         configureContent()
+        desktopScreen.onInput = { [session] event in session.passOn(event) }
+        session.onPictureChange = { [desktopScreen] in desktopScreen.pictureChanged() }
         phaseObservation = session.$phase.sink { [weak self] phase in self?.show(phase) }
     }
 
@@ -52,8 +52,8 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func configureWindow() {
         desktopWindow.title = L("Skydive's Desktop")
-        desktopWindow.contentAspectRatio = NSSize(width: 16, height: 10)
-        desktopWindow.contentMinSize = NSSize(width: 640, height: 400)
+        desktopWindow.contentAspectRatio = NSSize(width: 16, height: 9)
+        desktopWindow.contentMinSize = NSSize(width: 800, height: 450)
         desktopWindow.collectionBehavior = .fullScreenPrimary
         desktopWindow.delegate = self
         desktopWindow.center()
@@ -76,7 +76,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func configureContent() {
         guard let content = desktopWindow.contentView else { return }
         content.wantsLayer = true
-        for (view, margin) in [(guestScreen, Self.margin), (statusPane, 0)] {
+        for (view, margin) in [(desktopScreen, Self.margin), (statusPane, 0)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
             NSLayoutConstraint.activate([
@@ -92,10 +92,9 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func show(_ phase: DesktopPhase) {
         let isRunning = phase == .running
-        // First, while there still is a machine to release held keys in.
         if !isRunning { desktopWindow.releaseControl() }
-        guestScreen.virtualMachine = isRunning ? session.machine?.virtualMachine : nil
-        guestScreen.isHidden = !isRunning
+        desktopScreen.show(isRunning ? session.screen : nil)
+        desktopScreen.isHidden = !isRunning
         statusPane.isHidden = isRunning
         controlItem.isEnabled = isRunning
         showInputMode()
@@ -107,7 +106,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         controlItem.label = isControlling ? L("Hand Back") : L("Take Control")
         controlItem.image = NSImage(
             systemSymbolName: isControlling ? "eye" : "cursorarrow.click", accessibilityDescription: controlItem.label)
-        desktopWindow.subtitle = guestScreen.isHidden ? "" : isControlling
+        desktopWindow.subtitle = desktopScreen.isHidden ? "" : isControlling
             ? L("You are in control. Click outside or press ⌃⌥⌘H to hand back.") : L("Watching. Double-click to take control.")
     }
 
@@ -126,6 +125,11 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.orderOut(nil)
         return false
+    }
+
+    /// Nobody sees the picture of a minimized or covered window, so it costs nothing then. The agent goes on working.
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        session.screen?.setPaused(!desktopWindow.occlusionState.contains(.visible))
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .control] }

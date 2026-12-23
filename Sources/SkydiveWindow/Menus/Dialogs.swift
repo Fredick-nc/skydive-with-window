@@ -3,33 +3,27 @@ import AppKit
 /// The few moments that need a decision or an explanation.
 @MainActor
 enum Dialogs {
-    static func showSetupGuide() {
+    static func showFirstSteps() {
         let steps = [
-            L("Double-click the screen to take control, then follow macOS's own setup."),
-            L("In Finder, open My Shared Files and run Prepare Skydive. It keeps this desktop awake."),
-            L("The script then offers Skydive or Freefall. Install it, sign in and allow the permissions it asks for."),
-            L("Give the agent its task, then hand back: switch to any other app and carry on with your work."),
+            L("Double-click the picture to take control of the agent's desktop."),
+            L("Open ChatGPT there and sign in. It is a new account, so it does not know your sign-ins."),
+            L("Set up Skydive and allow the permissions it asks for."),
+            L("Give it its task, then switch to any other app. That hands control back, and you both carry on."),
         ]
         let alert = NSAlert()
-        alert.messageText = L("Set up Skydive on its desktop")
+        alert.messageText = L("Get Skydive to work on its desktop")
         alert.informativeText = steps.enumerated().map { "\($0 + 1). \($1)" }.joined(separator: "\n\n")
         run(alert)
     }
 
-    static func confirmForceOff() -> Bool {
-        confirm(L("Turn the desktop off by force?"),
-                L("Unsaved work on it is lost. If it still responds, use Shut Down in its Apple menu instead."),
-                action: L("Turn Off"))
+    static func confirmTurnOff() -> Bool {
+        confirm(L("Turn the agent's desktop off?"), L("Everything open on it is closed, and unsaved work is lost."), action: L("Turn Off"))
     }
 
-    static func confirmQuitWhileCreating() -> Bool {
-        confirm(L("Stop creating the desktop?"), L("What has been downloaded is kept for next time."), action: L("Stop and Quit"))
-    }
-
-    static func confirmQuitWithoutSaving(_ error: Error) -> Bool {
-        confirm(L("The desktop could not be saved"),
-                L("Quitting now turns it off by force. Reason: %@", error.localizedDescription),
-                action: L("Turn Off and Quit"))
+    static func confirmRemoval() -> Bool {
+        confirm(L("Remove the agent's desktop?"),
+                L("The agent's account is deleted with all its files. The shared folder stays. If nothing else needs Screen Sharing, turn it off in System Settings afterwards."),
+                action: L("Remove"))
     }
 
     private static func confirm(_ message: String, _ details: String, action: String) -> Bool {

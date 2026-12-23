@@ -1,4 +1,5 @@
 import AppKit
+import DesktopLink
 import XCTest
 @testable import SkydiveWindow
 
@@ -10,13 +11,13 @@ private final class KeyableWindow: DesktopWindow {
 
 @MainActor
 final class DesktopWindowTests: XCTestCase {
-    private var screen: GuestScreen!
+    private var screen: DesktopScreen!
     private var window: KeyableWindow!
 
     override func setUp() async throws {
         NSApplication.shared.setActivationPolicy(.regular)
-        screen = GuestScreen(frame: NSRect(x: 0, y: 0, width: 400, height: 250))
-        window = KeyableWindow(guestScreen: screen, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
+        screen = DesktopScreen(frame: NSRect(x: 0, y: 0, width: 400, height: 250))
+        window = KeyableWindow(desktopScreen: screen, contentRect: NSRect(x: 200, y: 200, width: 400, height: 300))
         window.contentView?.addSubview(screen)
         window.makeKeyAndOrderFront(nil)
     }
@@ -86,7 +87,7 @@ final class DesktopWindowTests: XCTestCase {
 
     func testMinimizingHandsBack() {
         window.takeControl()
-        // Really minimizing takes a run loop. Tests/EndToEnd/Isolation does it.
+        // Really minimizing takes a run loop. Tests/EndToEnd does it.
         NotificationCenter.default.post(name: NSWindow.willMiniaturizeNotification, object: window)
         XCTAssertEqual(window.inputMode, .watching)
     }
@@ -104,5 +105,30 @@ final class DesktopWindowTests: XCTestCase {
         screen.isHidden = true
         window.takeControl()
         XCTAssertEqual(window.inputMode, .watching)
+    }
+
+    func testOnlyInputWhileControllingIsPassedOnAndNothingStaysHeldDown() {
+        var passedOn: [CGEvent] = []
+        screen.onInput = { passedOn.append($0) }
+        screen.keyDown(with: key("a"))
+        XCTAssertEqual(passedOn.count, 0)
+
+        window.takeControl()
+        screen.keyDown(with: key("a"))
+        XCTAssertEqual(passedOn.map(\.type), [.keyDown])
+        window.releaseControl()
+        XCTAssertEqual(passedOn.map(\.type), [.keyDown, .keyUp])
+        screen.keyUp(with: key("a"))
+        XCTAssertEqual(passedOn.count, 2)
+    }
+
+    func testPointsOnThePictureAreFoundOnTheDesktop() {
+        // Twice as wide as needed, so there is an empty stripe on both sides.
+        let bounds = NSRect(x: 0, y: 0, width: 1920, height: 540)
+        let find = { DesktopScreen.desktopPoint(at: $0, in: bounds, desktop: ScreenSize(width: 1920, height: 1080)) }
+        XCTAssertEqual(find(NSPoint(x: 960, y: 270)), CGPoint(x: 960, y: 540))
+        XCTAssertEqual(find(NSPoint(x: 480, y: 540)), CGPoint(x: 0, y: 0))
+        XCTAssertEqual(find(NSPoint(x: 0, y: 0)), CGPoint(x: 0, y: 1079))
+        XCTAssertEqual(find(NSPoint(x: 1920, y: 540)), CGPoint(x: 1919, y: 0))
     }
 }

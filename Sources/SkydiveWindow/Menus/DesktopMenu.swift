@@ -1,5 +1,5 @@
 import AppKit
-import DesktopCore
+import DesktopAccount
 
 /// The desktop's commands, shown both in the menu bar extra and in the app's main menu.
 /// Rebuilt on every opening, so titles and availability always match the current phase.
@@ -22,22 +22,19 @@ final class DesktopMenu: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         let isRunning = session.phase == .running
-        let microphone = item(L("Microphone"), #selector(toggleMicrophone), enabled: session.canChangeMicrophone)
-        microphone.state = session.microphone ? .on : .off
         let control = item(window.inputMode == .controlling ? L("Hand Back") : L("Take Control"), #selector(toggleControl), enabled: isRunning)
-        control.keyEquivalent = GuestScreen.controlShortcut.key
-        control.keyEquivalentModifierMask = GuestScreen.controlShortcut.modifiers
-        microphone.toolTip = L("Can be changed after shutting the desktop down from its Apple menu.")
+        control.keyEquivalent = DesktopScreen.controlShortcut.key
+        control.keyEquivalentModifierMask = DesktopScreen.controlShortcut.modifiers
         menu.items = [
             item(status, nil, enabled: false),
             .separator(),
             item(L("Show Window"), #selector(showWindow)),
             control,
-            item(L("Open Shared Folder"), #selector(openSharedFolder), enabled: session.phase != .notCreated),
+            item(L("Open Shared Folder"), #selector(openSharedFolder), enabled: AccountSetup.isDone),
             .separator(),
-            item(L("First-Time Setup…"), #selector(showSetupGuide)),
-            microphone,
-            item(L("Turn Off by Force…"), #selector(forceOff), enabled: isRunning),
+            item(L("First Steps…"), #selector(showFirstSteps)),
+            item(L("Turn Off…"), #selector(turnOff), enabled: isRunning),
+            item(L("Remove Desktop…"), #selector(removeDesktop), enabled: AccountSetup.isDone && session.phase != .starting),
             .separator(),
             item(L("Quit"), #selector(quit)),
         ]
@@ -45,12 +42,10 @@ final class DesktopMenu: NSObject, NSMenuDelegate {
 
     private var status: String {
         switch session.phase {
-        case .notCreated: L("No desktop yet")
-        case .creating: L("Creating the desktop")
+        case .settingUp: L("Not set up yet")
         case .off: L("The desktop is off")
         case .starting: L("Starting the desktop…")
         case .running: window.inputMode == .controlling ? L("Running, you are in control") : L("Running on its own")
-        case .suspending: L("Saving the desktop…")
         case .failed: L("Something went wrong")
         }
     }
@@ -68,18 +63,19 @@ final class DesktopMenu: NSObject, NSMenuDelegate {
 
     @objc private func toggleControl() { window.toggleControl() }
 
-    @objc private func openSharedFolder() { NSWorkspace.shared.open(session.sharedFolder.url) }
+    @objc private func openSharedFolder() { NSWorkspace.shared.open(Installation.sharedFolder) }
 
-    @objc private func showSetupGuide() { Dialogs.showSetupGuide() }
+    @objc private func showFirstSteps() { Dialogs.showFirstSteps() }
 
     @objc private func quit() { NSApp.terminate(nil) }
 
-    @objc private func forceOff() {
-        guard Dialogs.confirmForceOff() else { return }
-        Task { await session.forceOff() }
+    @objc private func turnOff() {
+        guard Dialogs.confirmTurnOff() else { return }
+        Task { await session.turnOff() }
     }
 
-    @objc private func toggleMicrophone() {
-        do { try session.setMicrophone(!session.microphone) } catch { NSApp.presentError(error) }
+    @objc private func removeDesktop() {
+        guard Dialogs.confirmRemoval() else { return }
+        Task { await session.removeDesktop() }
     }
 }

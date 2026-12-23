@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [paused-while-probing]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +17,7 @@ jobs:
   app:
     name: Test and build the app
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7 # needs 6.0.3 or later: this repository uses SHA-256 object ids
       - name: Test
@@ -28,10 +27,10 @@ jobs:
       - name: Check the bundle
         run: |
           app="build/Skydive Window.app"
-          plutil -lint "$app/Contents/Info.plist" "$app"/Contents/Resources/zh-Hans.lproj/*.strings
+          plutil -lint "$app/Contents/Info.plist" "$app"/Contents/Resources/*.plist "$app"/Contents/Resources/zh-Hans.lproj/*.strings
           codesign --verify --strict "$app"
-          codesign -d --entitlements - "$app" 2>&1 | grep -q com.apple.security.virtualization
-          zsh -n "$app/Contents/Resources/Prepare Skydive.command"
+          sh -n "$app/Contents/Resources/create-desktop.sh"
+          sh -n "$app/Contents/Resources/remove-desktop.sh"
       - name: Package
         run: ditto -c -k --keepParent "build/Skydive Window.app" SkydiveWindow.zip
       - uses: actions/upload-artifact@v7
@@ -39,42 +38,3 @@ jobs:
           name: SkydiveWindow
           path: SkydiveWindow.zip
 
-  guest:
-    name: Build the test guest
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache@v5
-        id: cache
-        with:
-          path: guest
-          key: guest-${{ hashFiles('Tests/EndToEnd/Isolation/guest/**') }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update -qq && mkdir guest && Tests/EndToEnd/Isolation/guest/build.sh guest
-      - uses: actions/upload-artifact@v7
-        with:
-          name: guest
-          path: guest
-          retention-days: 1
-
-  isolation:
-    name: Prove the two pointers are separate
-    needs: guest
-    runs-on: macos-26-intel # Apple silicon runners cannot run virtual machines
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
-        with:
-          name: guest
-          path: guest
-      - run: Tests/EndToEnd/Isolation/run.sh guest
-
-  freefall:
-    name: Run Freefall on a virtual Mac
-    runs-on: macos-26-intel # itself a virtual machine, like the agent's desktop
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - run: Tests/EndToEnd/Freefall/run.sh

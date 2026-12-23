@@ -8,20 +8,20 @@ enum InputMode {
     case controlling
 }
 
-/// A window whose content is another computer's screen.
+/// A window onto the agent's desktop.
 ///
-/// Skydive stops as soon as the pointer moves on its desktop, so a hand passing over this window must not
-/// reach it. The window decides when the person is in control, the guest screen keeps everything else out.
+/// Skydive stops as soon as a person moves the pointer on its desktop, so a hand passing over this window must
+/// not reach it. The window decides when the person is in control, the screen in it keeps everything else out.
 class DesktopWindow: NSWindow {
-    private let guestScreen: GuestScreen
+    private let desktopScreen: DesktopScreen
     private(set) var inputMode = InputMode.watching
     private var takesControlOnceKey = false
     var onInputModeChange: ((InputMode) -> Void)?
     /// The person double-clicked the screen they were only watching.
     var onControlRequest: (() -> Void)?
 
-    init(guestScreen: GuestScreen, contentRect: NSRect) {
-        self.guestScreen = guestScreen
+    init(desktopScreen: DesktopScreen, contentRect: NSRect) {
+        self.desktopScreen = desktopScreen
         super.init(
             contentRect: contentRect, styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
@@ -33,14 +33,14 @@ class DesktopWindow: NSWindow {
 
     /// Control ends when the window stops being key, so it only starts once the window is.
     func takeControl() {
-        guard isGuestVisible else { return }
+        guard isDesktopVisible else { return }
         guard isKeyWindow else {
             takesControlOnceKey = true
             return makeKeyAndOrderFront(nil)
         }
         takesControlOnceKey = false
         setInputMode(.controlling)
-        makeFirstResponder(guestScreen)
+        makeFirstResponder(desktopScreen)
     }
 
     @objc func releaseControl() {
@@ -52,7 +52,7 @@ class DesktopWindow: NSWindow {
     private func setInputMode(_ mode: InputMode) {
         guard mode != inputMode else { return }
         inputMode = mode
-        guestScreen.acceptsInput = mode == .controlling
+        desktopScreen.acceptsInput = mode == .controlling
         onInputModeChange?(mode)
     }
 
@@ -69,14 +69,14 @@ class DesktopWindow: NSWindow {
 
     override func sendEvent(_ event: NSEvent) {
         super.sendEvent(event)
-        if inputMode == .watching, event.type == .leftMouseUp, event.clickCount == 2, isOverGuest(event) {
+        if inputMode == .watching, event.type == .leftMouseUp, event.clickCount == 2, isOverDesktop(event) {
             onControlRequest?()
         }
     }
 
-    private var isGuestVisible: Bool { !guestScreen.isHiddenOrHasHiddenAncestor }
+    private var isDesktopVisible: Bool { !desktopScreen.isHiddenOrHasHiddenAncestor }
 
-    private func isOverGuest(_ event: NSEvent) -> Bool {
-        isGuestVisible && guestScreen.bounds.contains(guestScreen.convert(event.locationInWindow, from: nil))
+    private func isOverDesktop(_ event: NSEvent) -> Bool {
+        isDesktopVisible && desktopScreen.bounds.contains(desktopScreen.convert(event.locationInWindow, from: nil))
     }
 }
