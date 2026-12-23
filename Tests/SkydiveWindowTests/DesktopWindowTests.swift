@@ -130,6 +130,8 @@ final class DesktopWindowTests: XCTestCase {
         XCTAssertEqual(find(NSPoint(x: 480, y: 540)), CGPoint(x: 0, y: 0))
         XCTAssertEqual(find(NSPoint(x: 0, y: 0)), CGPoint(x: 0, y: 1079))
         XCTAssertEqual(find(NSPoint(x: 1920, y: 540)), CGPoint(x: 1919, y: 0))
+        let place = DesktopScreen.viewPoint(at: CGPoint(x: 300, y: 200), in: bounds, desktop: ScreenSize(width: 1920, height: 1080))
+        XCTAssertEqual(find(place), CGPoint(x: 300, y: 200))
     }
 
     // MARK: Events for the other desktop

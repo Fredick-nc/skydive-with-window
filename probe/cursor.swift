@@ -5,8 +5,16 @@ import AppKit
 @main enum Main {
     static func main() throws {
         let a = CommandLine.arguments
-        let socket = try LocalSocket(port: 5900)
-        let size = try ScreenLogin(account: "skydive-window", password: a[1]).perform(on: socket)
+        let began = Date()
+        func attempt() throws -> (LocalSocket, ScreenSize) {
+            while true {
+                let socket = try LocalSocket(port: 5900)
+                do { return (socket, try ScreenLogin(account: "skydive-window", password: a[1]).perform(on: socket)) }
+                catch LinkError.silent { print("SILENT after \(Int(Date().timeIntervalSince(began))) s, again"); fflush(stdout) }
+            }
+        }
+        let (socket, size) = try attempt()
+        print("logged in after \(Int(Date().timeIntervalSince(began))) s"); fflush(stdout)
         var message = Data([2, 0]); message.append(bigEndian: UInt16(a.count - 4))
         for e in a[4...] { message.append(bigEndian: Int32(e)!) }
         var whole = Data(); for v in [0, 0, size.width, size.height] { whole.append(bigEndian: UInt16(v)) }

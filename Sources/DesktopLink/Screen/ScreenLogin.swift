@@ -26,10 +26,17 @@ struct ScreenLogin {
     private static let clientInit: UInt8 = 0xC1
     private static let ownSession: UInt8 = 2
 
+    /// macOS answers at once or, now and then since version 26, never. Then a new connection helps.
+    private static let answerLimit = 20
+    /// Logging an account in for the first time takes minutes on a slow Mac.
+    private static let sessionLimit = 300
+
     let account: String
     let password: String
 
     func perform(on socket: LocalSocket) throws -> ScreenSize {
+        socket.limitWaiting(to: Self.answerLimit)
+        defer { socket.limitWaiting(to: 0) }
         _ = try socket.read(12)
         try socket.write(Data("RFB 003.889\n".utf8))
         let key = try signIn(on: socket)
@@ -101,6 +108,7 @@ struct ScreenLogin {
 
     private func askForOwnSession(on socket: LocalSocket, key: Data) throws {
         _ = try socket.read(Int(try socket.readInteger(UInt16.self))) // who sits at the Mac, and what may be asked
+        socket.limitWaiting(to: Self.sessionLimit)
         var request = Data()
         request.append(bigEndian: UInt16(2)) // version
         request.append(bigEndian: UInt32(0))

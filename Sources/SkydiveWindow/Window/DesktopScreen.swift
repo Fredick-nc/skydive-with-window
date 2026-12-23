@@ -8,13 +8,17 @@ final class DesktopScreen: NSView {
 
     private static let capsLock: UInt16 = 57
     private static let shortestTimeBetweenPictures = 1.0 / 30
+    /// Since macOS 26 the pointer in the picture stays where it was when the login session began.
+    private static let drawsPointer = if #available(macOS 26, *) { true } else { false }
 
     /// Gets the person's events, placed where they belong on the agent's desktop.
     var onInput: ((CGEvent) -> Void)?
 
     private var desktop: ScreenConnection?
     private var isPictureDue = false
-    private var pointer = CGPoint.zero
+    /// Where the pointer on the agent's desktop is, once it has moved.
+    private var pointer: CGPoint? { didSet { placePointerLayer() } }
+    private let pointerLayer = CALayer()
     private var pressedKeys: Set<UInt16> = []
     private var usedModifiers: Set<UInt16> = []
     private var heldButtons: Set<CGMouseButton> = []
@@ -25,6 +29,7 @@ final class DesktopScreen: NSView {
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         layer?.contentsGravity = .resizeAspect
         layer?.minificationFilter = .trilinear
+        layer?.addSublayer(pointerLayer)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
 
@@ -36,6 +41,7 @@ final class DesktopScreen: NSView {
     func show(_ desktop: ScreenConnection?) {
         self.desktop = desktop
         needsDisplay = true
+        placePointerLayer()
     }
 
     /// Many small changes come at once. They are shown together.
@@ -51,12 +57,35 @@ final class DesktopScreen: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() { layer?.contents = desktop?.currentPicture() }
 
+    /// The agent has moved its pointer.
+    func pointerMoved(to point: CGPoint) { pointer = point }
+
+    override func layout() {
+        super.layout()
+        placePointerLayer()
+    }
+
+    private func placePointerLayer() {
+        CATransaction.begin()
+        defer { CATransaction.commit() }
+        CATransaction.setDisableActions(true)
+        // In control the person's own pointer is the one over there.
+        pointerLayer.isHidden = !Self.drawsPointer || acceptsInput
+        guard let pointer, let desktop else { return pointerLayer.contents = nil }
+        let arrow = NSCursor.arrow
+        pointerLayer.contents = arrow.image.layerContents(forContentsScale: 2)
+        pointerLayer.bounds.size = arrow.image.size
+        pointerLayer.anchorPoint = CGPoint(x: arrow.hotSpot.x / arrow.image.size.width, y: 1 - arrow.hotSpot.y / arrow.image.size.height)
+        pointerLayer.position = Self.viewPoint(at: pointer, in: bounds, desktop: desktop.size)
+    }
+
     // MARK: Control
 
     /// Whether the person's mouse and keyboard reach the desktop.
     var acceptsInput = false {
         didSet {
             if !acceptsInput { releaseEverything() }
+            placePointerLayer()
             window?.invalidateCursorRects(for: self)
         }
     }
@@ -64,9 +93,9 @@ final class DesktopScreen: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { acceptsInput ? super.hitTest(point) : nil }
     override var acceptsFirstResponder: Bool { acceptsInput }
 
-    /// The desktop's own pointer is in the picture.
+    /// Where the desktop's own pointer is in the picture, the person's would be a second one.
     override func resetCursorRects() {
-        if acceptsInput { addCursorRect(bounds, cursor: NSCursor(image: NSImage(size: NSSize(width: 1, height: 1)), hotSpot: .zero)) }
+        if acceptsInput, !Self.drawsPointer { addCursorRect(bounds, cursor: NSCursor(image: NSImage(size: NSSize(width: 1, height: 1)), hotSpot: .zero)) }
     }
 
     // MARK: Pointer
@@ -97,11 +126,21 @@ final class DesktopScreen: NSView {
 
     /// The point on the agent's desktop, whose picture is centred and scaled to fit.
     static func desktopPoint(at point: NSPoint, in bounds: NSRect, desktop: ScreenSize) -> CGPoint {
-        let (width, height) = (CGFloat(desktop.width), CGFloat(desktop.height))
-        let scale = min(bounds.width / width, bounds.height / height)
+        let (width, height, scale) = measures(of: desktop, in: bounds)
         return CGPoint(
             x: min(max((point.x - bounds.midX) / scale + width / 2, 0), width - 1),
             y: min(max((bounds.midY - point.y) / scale + height / 2, 0), height - 1))
+    }
+
+    /// The other way round.
+    static func viewPoint(at point: CGPoint, in bounds: NSRect, desktop: ScreenSize) -> NSPoint {
+        let (width, height, scale) = measures(of: desktop, in: bounds)
+        return NSPoint(x: bounds.midX + (point.x - width / 2) * scale, y: bounds.midY - (point.y - height / 2) * scale)
+    }
+
+    private static func measures(of desktop: ScreenSize, in bounds: NSRect) -> (width: CGFloat, height: CGFloat, scale: CGFloat) {
+        let (width, height) = (CGFloat(desktop.width), CGFloat(desktop.height))
+        return (width, height, min(bounds.width / width, bounds.height / height))
     }
 
     // MARK: Keyboard
@@ -149,14 +188,14 @@ final class DesktopScreen: NSView {
             guard let desktop else { return }
             pointer = Self.desktopPoint(at: convert(event.locationInWindow, from: nil), in: bounds, desktop: desktop.size)
         }
-        if let event = original.forDesktop(at: pointer) { onInput?(event) }
+        if let event = original.forDesktop(at: pointer ?? .zero) { onInput?(event) }
     }
 
     /// Whatever is still held when control ends is let go over there. The agent would go on with it held down.
     private func releaseEverything() {
         for button in heldButtons {
             let type: CGEventType = button == .left ? .leftMouseUp : button == .right ? .rightMouseUp : .otherMouseUp
-            send(CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: pointer, mouseButton: button))
+            send(CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: pointer ?? .zero, mouseButton: button))
         }
         for key in pressedKeys { send(CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)) }
         for key in usedModifiers {

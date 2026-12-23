@@ -7,7 +7,13 @@ set -euo pipefail
 source "$(dirname "$0")/helpers.sh"
 
 note="$shared/note.txt"
-content() { sleep 0.5; cat "$note" 2>/dev/null || true; }
+check_note() { # check_note <what> <expected content>    What is typed can take a moment to arrive.
+  for _ in $(seq 10); do
+    sleep 0.5
+    [ "$(cat "$note" 2>/dev/null)" != "$2" ] || break
+  done
+  check "$1" "$(cat "$note" 2>/dev/null || true)" "$2"
+}
 look_away() { open -a Finder; sleep 1; }
 
 open "/Applications/Skydive Window.app"
@@ -32,7 +38,7 @@ agent click 400 400
 (for step in $(seq 40); do "$hands" move $((300 + step * 10)) 600; done) &
 agent type "你好 Skydive"
 wait $!
-check "it types on its desktop while you use your mouse" "$(content)" "你好 Skydive"
+check_note "it types on its desktop while you use your mouse" "你好 Skydive"
 check "and your pointer is where you left it" "$(me where)" "700 600"
 
 echo "--- Out of sight"
@@ -41,7 +47,7 @@ me press 46 cmd # ⌘M
 sleep 2
 check "the window is minimized" "$(me window)" ""
 agent type " works on"
-check "the agent works on" "$(content)" "你好 Skydive works on"
+check_note "the agent works on" "你好 Skydive works on"
 
 echo "--- Watching and taking control"
 open "/Applications/Skydive Window.app"; sleep 2
@@ -53,16 +59,16 @@ me picture click 1200 300 2 # takes control
 me picture click 400 400
 me press 14 cmd # ⌘E does nothing, and has to do nothing over there rather than here
 me type "!"
-check "in control, your mouse and keyboard work over there" "$(content)" "你好 Skydive works on!"
+check_note "in control, your mouse and keyboard work over there" "你好 Skydive works on!"
 look_away
-me type "?"
-check "looking away hands back" "$(content)" "你好 Skydive works on!"
+me type "?"; sleep 2
+check_note "looking away hands back" "你好 Skydive works on!"
 
 echo "--- Leaving"
 osascript -e 'quit app "Skydive Window"'
 sleep 1
 check "without the app the agent's programs are stopped" "$(state_of note)" T
-check "but not closed" "$(content)" "你好 Skydive works on!"
+check_note "but not closed" "你好 Skydive works on!"
 open "/Applications/Skydive Window.app"
 await_desktop
 check "they go on when it is back" "$(state_of note | tr R S)" S

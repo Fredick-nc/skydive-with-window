@@ -33,6 +33,15 @@ final class InputLinkTests: XCTestCase {
         XCTAssertThrowsError(try InputMessage.receive(from: receiver)) { XCTAssertEqual($0 as? LinkError, .closed) }
     }
 
+    func testWaitingForAnAnswerCanBeLimited() throws {
+        let (sender, receiver) = try connectedPair()
+        receiver.limitWaiting(to: 1)
+        XCTAssertThrowsError(try receiver.read(1)) { XCTAssertEqual($0 as? LinkError, .silent) }
+        receiver.limitWaiting(to: 0)
+        try sender.write(Data([7]))
+        XCTAssertEqual(try receiver.read(1), Data([7]))
+    }
+
     func testTheLinkRefusesARelayOfAnotherAccount() throws {
         let listener = socket(AF_UNIX, SOCK_STREAM, 0)
         defer { close(listener); unlink(path) }

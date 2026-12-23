@@ -26,6 +26,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         configureContent()
         desktopScreen.onInput = { [session] event in session.passOn(event) }
         session.onPictureChange = { [desktopScreen] in desktopScreen.pictureChanged() }
+        session.onPointerMove = { [desktopScreen] in desktopScreen.pointerMoved(to: $0) }
         session.$phase.sink { [weak self] phase in self?.show(phase) }.store(in: &observations)
         session.$screen.sink { [weak self] screen in self?.show(screen) }.store(in: &observations)
     }

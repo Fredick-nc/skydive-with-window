@@ -24,10 +24,12 @@ final class DesktopSession: ObservableObject {
     /// The first login of a new account takes macOS a while.
     private static let startLimit = Duration.seconds(300)
     private static let mostHangUps = 5
+    private static let mostSilences = 5
 
     @Published private(set) var phase = DesktopPhase.off
     @Published private(set) var screen: ScreenConnection?
     var onPictureChange: (() -> Void)?
+    var onPointerMove: ((CGPoint) -> Void)?
 
     private var inputGuard: InputGuard?
     private var link: InputLink?
@@ -84,7 +86,12 @@ final class DesktopSession: ObservableObject {
             guard phase == .starting else { return screen.close() }
 
             let link = InputLink(path: Installation.relaySocket, relayUserID: userID)
-            let inputGuard = InputGuard(against: userID) { link.send($0) }
+            let inputGuard = InputGuard(against: userID) { [weak self] event in
+                link.send(event)
+                guard event.isFromMouse else { return }
+                let place = event.location
+                DispatchQueue.main.async { self?.onPointerMove?(place) }
+            }
             guard inputGuard.start() else { throw GuardError.notAllowed }
             self.link = link
             self.inputGuard = inputGuard
@@ -104,7 +111,14 @@ final class DesktopSession: ObservableObject {
 
     /// The first time this starts the agent's login session, from then on it joins it.
     private static func logIn(_ password: String) async throws -> ScreenConnection {
-        try await Task.detached { try ScreenConnection(account: AgentAccount.name, password: password) }.value
+        try await Task.detached {
+            for _ in 1..<Self.mostSilences {
+                do {
+                    return try ScreenConnection(account: AgentAccount.name, password: password)
+                } catch LinkError.silent {}
+            }
+            return try ScreenConnection(account: AgentAccount.name, password: password)
+        }.value
     }
 
     private func show(_ screen: ScreenConnection, _ password: String) {
@@ -200,7 +214,7 @@ final class DesktopSession: ObservableObject {
     private func describe(_ error: Error) -> String {
         switch error {
         case GuardError.notAllowed: L("The app is no longer allowed to use Accessibility.")
-        case LinkError.notListening: L("The agent's desktop does not answer.")
+        case LinkError.notListening, LinkError.silent: L("The agent's desktop does not answer.")
         case LinkError.screenNotShared: L("macOS does not share the screen. Turn Screen Sharing off and on again in System Settings.")
         case LinkError.accessDenied: L("The agent's account may not use Screen Sharing.")
         case LinkError.closed: L("The connection to the agent's desktop has ended.")

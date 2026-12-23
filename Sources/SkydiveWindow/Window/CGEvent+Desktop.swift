@@ -1,6 +1,13 @@
 import CoreGraphics
 
 extension CGEvent {
+    var isFromMouse: Bool {
+        switch type {
+        case .keyDown, .keyUp, .flagsChanged: false
+        default: true
+        }
+    }
+
     /// The same input for another desktop. It has to be a new event: this one says which window and which
     /// program on the person's desktop it was meant for, and macOS would look for them over there.
     func forDesktop(at location: CGPoint) -> CGEvent? {

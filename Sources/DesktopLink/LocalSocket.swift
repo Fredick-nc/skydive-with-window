@@ -3,6 +3,8 @@ import Foundation
 public enum LinkError: Error, Equatable {
     /// Nobody answers: Screen Sharing is off, or the agent's login session has not started yet.
     case notListening
+    /// It listens but has not said anything for too long.
+    case silent
     /// Screen Sharing answers but was not turned on in System Settings, so macOS gives it no picture.
     case screenNotShared
     case accessDenied
@@ -55,11 +57,18 @@ final class LocalSocket {
         return getpeereid(descriptor, &user, &group) == 0 ? user : nil
     }
 
+    /// How many seconds `read` waits before it throws `LinkError.silent`. Zero, as at first: without a limit.
+    func limitWaiting(to seconds: Int) {
+        var limit = timeval(tv_sec: seconds, tv_usec: 0)
+        setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
+    }
+
     func read(into buffer: UnsafeMutableRawBufferPointer) throws {
         var done = 0
         while done < buffer.count {
             let count = Darwin.read(descriptor, buffer.baseAddress! + done, buffer.count - done)
             if count < 0, errno == EINTR { continue }
+            if count < 0, errno == EAGAIN { throw LinkError.silent }
             guard count > 0 else { throw LinkError.closed }
             done += count
         }
