@@ -3,7 +3,7 @@ on:
   push:
     branches: ['claude/**']
 concurrency:
-  group: probe4
+  group: probe5
   cancel-in-progress: true
 jobs:
   probe:
@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [macos-26-intel]
         n: [8]
-        include: [{os: macos-15-intel, n: 8}, {os: macos-15-intel, n: 9}]
+        include: [{os: macos-15-intel, n: 8}]
     steps:
       - uses: actions/checkout@v7
       - run: probe/run.sh

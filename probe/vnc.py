@@ -50,10 +50,29 @@ class VNC:
             elif t == 2: pass
             elif t == 3: self.read(struct.unpack(">xxxI", self.read(7))[0])
             else: print("message", t, self.s.recv(200).hex()); 
+        self.save(path)
+    def save(self, path):
         rows = b"".join(b"\0" + b"".join(bytes((self.fb[i+2], self.fb[i+1], self.fb[i])) for i in range(y*self.w*4, (y+1)*self.w*4, 4)) for y in range(self.h))
         chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
         open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 3)) + chunk(b"IEND", b""))
         print("frame", path)
+    def watch(self, seconds, path):
+        """Ask the Mac to push changes, and report what comes."""
+        self.s.sendall(struct.pack(">BxHIHHHH", 9, 1, 0, 0, 0, self.w, self.h)); self.s.sendall(struct.pack(">BBHHHH", 3, 0, 0, 0, self.w, self.h))
+        end = time.time() + seconds; self.s.settimeout(3); start = time.time(); k = 0
+        while time.time() < end:
+            try: t = self.read(1)[0]
+            except TimeoutError: k += 1; self.point(400 + 20 * k, 300); print(f"{time.time()-start:.1f}s quiet, moved"); self.s.sendall(struct.pack(">BBHHHH", 3, k % 2, 0, 0, self.w, self.h)); continue
+            self.s.settimeout(20)
+            if t == 0:
+                for _ in range(struct.unpack(">xH", self.read(3))[0]):
+                    x, y, w, h, enc = struct.unpack(">HHHHi", self.read(12)); d = self.read(w * h * 4) if enc == 0 else b""
+                    print(f"{time.time()-start:.1f}s rect {x},{y} {w}x{h} enc {enc} brightest {max(d[::97] or b'-')}")
+                    for r in range(h if enc == 0 else 0): o = ((y + r) * self.w + x) * 4; self.fb[o:o + w * 4] = d[r * w * 4:(r + 1) * w * 4]
+            elif t == 3: self.read(struct.unpack(">xxxI", self.read(7))[0])
+            else: print("message", t, self.s.recv(200).hex())
+            self.s.settimeout(3)
+        self.save(path)
     def key(self, k):
         for down in (1, 0): self.s.sendall(struct.pack(">BBxxI", 4, down, k)); time.sleep(.03)
     def type(self, t):

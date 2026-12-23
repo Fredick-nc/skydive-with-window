@@ -40,11 +40,11 @@ for i in range(20):
     time.sleep(4); r = subprocess.run('pgrep -u skydive Dock', shell=True, capture_output=True, text=True).stdout.split()
     if r: break
 sh('echo "Dock $r";'); time.sleep(6)
-sh('bash /tmp/both'); sh('/tmp/as-agent /usr/sbin/screencapture -x $T/inside.png; screencapture -x $T/console.png')
-sh('for f in inside console; do sips -s format jpeg -s formatOptions 40 -Z 1000 $T/\$f.png --out $T/\$f.jpg >/dev/null 2>&1; echo "IMG \$f \$(base64 -i $T/\$f.jpg | tr -d "\\n")"; done')
-try:
-    for i in range(3): v.point(300 + i * 60, 300); time.sleep(2); v.frame('$T/view.png')
-except Exception as e: say('frame', repr(e))
+A = '/tmp/as-agent /usr/local/bin/probe-pointer'
+v.watch(24, '$T/v1.png')
+v.s.close(); time.sleep(5); sh(f'echo "after closing: $({A}) $(pgrep -u skydive Dock)"'.replace('$(', '\$('))
+v = VNC(5900, 'skydive', '$PW'); say('back'); sh(f'{A}; pgrep -u skydive Dock'); v.watch(12, '$T/v2.png')
 P
-lim 220 python3 -u /tmp/client.py; img $T/view.png view
+lim 220 python3 -u /tmp/client.py; img $T/v1.png v1; img $T/v2.png v2
+log show --last 4m --style compact --predicate 'process == "screensharingd" OR process == "ScreensharingAgent"' 2>/dev/null | grep -iE 'captur|stream|display|TCC|permission|frame' | grep -viE 'bytes|sqlite' | tail -60 | cut -c1-230
 true
