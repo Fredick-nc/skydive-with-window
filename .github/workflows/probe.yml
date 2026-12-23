@@ -1,0 +1,20 @@
+name: Probe
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['probe/**']
+jobs:
+  probe:
+    name: probe (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - run: make install
+      - run: probe/leftover.sh 2>&1
+        shell: bash
+        continue-on-error: true
