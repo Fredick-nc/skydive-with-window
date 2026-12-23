@@ -8,7 +8,7 @@
 
 ## 使用
 
-需要 Apple 芯片的 Mac、macOS 14 或更高、60 GB 可用磁盘空间,建议 16 GB 以上内存。只需要 Command Line Tools(`xcode-select --install`),不需要 Xcode。
+需要 Apple 芯片的 Mac、macOS 14 或更高、60 GB 可用磁盘空间,建议 16 GB 以上内存。Skydive 自己要求 macOS 26,所以要用它的话,请先把你的 Mac 也更新到 macOS 26:新桌面能装到哪个版本,由你的 Mac 决定。编译只需要 Command Line Tools(`xcode-select --install`),不需要 Xcode。
 
 ```bash
 git clone https://github.com/Fredick-nc/skydive-with-window

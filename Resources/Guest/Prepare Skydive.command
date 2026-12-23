@@ -28,6 +28,10 @@ if [[ "$agent" == 2 ]]; then
   curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
   echo "In Freefall choose Drive mode and share the whole screen: the pointer here is its own."
   echo "在 Freefall 里选择 Drive 模式并共享整个屏幕:这里的指针归它自己用。"
+elif (( ${$(sw_vers -productVersion)%%.*} < 26 )); then
+  open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"
+  echo "Skydive needs macOS 26 or later. Update this desktop, then run this again."
+  echo "Skydive 需要 macOS 26 或更高。请先更新这个桌面的系统,再运行一次。"
 else
   open "https://chatgpt.com/download/"
   echo "Install ChatGPT from the page that just opened, then open Skydive."
