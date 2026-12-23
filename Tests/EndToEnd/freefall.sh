@@ -9,7 +9,9 @@ source "$(dirname "$0")/helpers.sh"
 freefall="$shared/freefall"
 git clone -q --depth 1 --branch v0.3.0 https://github.com/walidboulanouar/freefall "$freefall"
 python3 -m venv "$freefall/python"
-"$freefall/python/bin/pip" install -q "$freefall" &
+# The pinned version has to be compiled on an Intel Mac, which takes longer than everything else together.
+sed -i '' 's/"cryptography==[^"]*"/"cryptography"/' "$freefall/pyproject.toml"
+"$freefall/python/bin/pip" install -q --only-binary cryptography "$freefall" &
 FREEFALL_CONFIG=debug "$freefall/app/scripts/bundle.sh" >"$freefall/build.log" 2>&1 || { tail -30 "$freefall/build.log"; exit 1; }
 wait $!
 

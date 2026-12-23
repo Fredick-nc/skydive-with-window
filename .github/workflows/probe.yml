@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: probe (${{ matrix.os }}-8)
+    name: probe (${{ matrix.os }}-9)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 14
     strategy:
@@ -18,7 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: make install
-      - run: ls "/System/Library/Desktop Pictures" | head -80
-      - run: probe/demo.sh "/System/Library/Desktop Pictures/${{ matrix.os == 'macos-26-intel' && 'Tahoe Light.heic' || 'Sonoma.heic' }}" "/System/Library/Desktop Pictures/Sequoia Sunrise.heic" 2>&1
+      - run: probe/cursor.sh 2>&1
         shell: bash
         continue-on-error: true
