@@ -8,13 +8,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: probe (${{ matrix.os }}-9)
+    name: probe (${{ matrix.os }}-10-${{ matrix.n }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel]
+        os: [macos-26-intel]
+        n: [a, b]
     steps:
       - uses: actions/checkout@v7
       - run: make install

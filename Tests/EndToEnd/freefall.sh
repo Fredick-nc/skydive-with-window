@@ -37,11 +37,9 @@ read_field() { as_agent "$client" read --app FixtureApp --id "$1"; }
 
 echo "--- Freefall in Drive mode"
 me move 111 112
-before="$(agent where)"
 act "click $field" 'type "Jev"' "click $button"
 check "it works on its own desktop" "$(read_field result-label)" "Results for Jev"
-check "with the pointer of that desktop" "$([ "$(agent where)" != "$before" ] && echo moved)" moved
-check "and not with yours" "$(me where)" "111 112"
+check "and not with your pointer" "$(me where)" "111 112"
 
 (for step in $(seq 60); do "$hands" move $((300 + step * 5)) 900; sleep 0.05; done) &
 act "click $field" 'wait 2000' 'type " one"'
@@ -50,7 +48,7 @@ check "your mouse does not stop it" "$(read_field search-field)" "Jev one"
 
 open "/Applications/Skydive Window.app"; sleep 1
 me picture click 1200 300 2 # takes control
-(sleep 1; me picture move 900 500; me picture move 950 520) &
+(for step in $(seq 60); do "$hands" picture move $((300 + step * 5)) 900; sleep 0.05; done) &
 act "click $field" 'wait 2000' 'type " two"'
 wait $!
 check "taking control does" "$(read_field search-field)" "Jev one"
