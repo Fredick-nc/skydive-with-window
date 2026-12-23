@@ -1,33 +1,20 @@
 #!/bin/bash
-# Temporary: why the icon service of GitHub's Macs crashes at every start.
+# Temporary: do dialogs appear at once without the icon service?
 set -uo pipefail
-agent=gui/$(id -u)/com.apple.iconservices.iconservicesagent
-swiftc -o /tmp/hands Tests/EndToEnd/hands.swift 2>/dev/null
-cat > /tmp/icon.swift <<'S'
+name=com.apple.iconservices.iconservicesagent; agent=gui/$(id -u)/$name
+cat > /tmp/dialog.swift <<'S'
 import AppKit
-let start = Date(); let icon = NSWorkspace.shared.icon(forFile: CommandLine.arguments[1])
-var frame = CGRect(x: 0, y: 0, width: 64, height: 64); let image = icon.cgImage(forProposedRect: &frame, context: nil, hints: nil)
-print(image.map { "\($0.width)" } ?? "none", String(format: "after %.1f s", Date().timeIntervalSince(start)))
+let start = Date(); let app = NSApplication.shared; app.setActivationPolicy(.regular)
+let alert = NSAlert(); alert.messageText = "Turn off?"; alert.addButton(withTitle: "Turn Off"); alert.alertStyle = .warning
+let timer = Timer(timeInterval: 0.1, repeats: true) { _ in if alert.window.isVisible { print(String(format: "dialog after %.1f s", Date().timeIntervalSince(start))); exit(0) } }
+RunLoop.main.add(timer, forMode: .common); RunLoop.main.add(timer, forMode: .modalPanel)
+app.activate(ignoringOtherApps: true); alert.runModal()
 S
-swiftc -o /tmp/icon /tmp/icon.swift
-try() { /tmp/icon "$1" & local p=$!; for _ in $(seq 40); do kill -0 $p 2>/dev/null || return; sleep 0.5; done; echo "nothing after 20 s: $1"; kill $p; }
-echo "### before"; launchctl print $agent | grep -E 'runs|state =|last exit|path|program'; try /System/Applications/Notes.app
-echo "### crash reports"; ls -t ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>/dev/null | head -20
-f=$(ls -t ~/Library/Logs/DiagnosticReports/iconservicesagent*.ips /Library/Logs/DiagnosticReports/iconservicesagent*.ips 2>/dev/null | head -1); echo "$f"
-[ -n "$f" ] && python3 - "$f" <<'P'
-import json,sys
-s=open(sys.argv[1]).read().split('\n',1); d=json.loads(s[1])
-for k in ('exception','termination','asi','lastExceptionBacktrace','captureTime','procPath','userID'): 
-    if k in d and k!='lastExceptionBacktrace': print(k, json.dumps(d[k])[:600])
-im=d['usedImages']
-def show(fr): 
-    for x in fr[:26]: print('   ', im[x['imageIndex']].get('name'), x.get('symbol'), x.get('symbolLocation'))
-if 'lastExceptionBacktrace' in d: print('exception thrown at'); show(d['lastExceptionBacktrace'])
-for t in d['threads']:
-    if t.get('triggered'): print('crashed thread'); show(t['frames'])
-P
-echo "### what it says"; sudo log show --last 6m --style compact --predicate 'process == "iconservicesagent"' 2>/dev/null | grep -v "^Timestamp" | grep -iE "error|fault| E | F |abort|exception|assert|denied|store|cache" | cut -c1-330 | tail -30
-echo "### its files"; c=$(getconf DARWIN_USER_CACHE_DIR); ls -la@e "$c" | grep -iA3 icon; ls -la "$c/com.apple.iconservices" "$c/com.apple.iconservicesagent" 2>&1 | head -20; ls -la /Library/Caches | grep -i icon; sudo ls -la /Library/Caches/com.apple.iconservices.store 2>&1 | head; id -un; uptime
-echo "### without its files"; launchctl kill KILL $agent 2>/dev/null; rm -rf "$c/com.apple.iconservices" "$c/com.apple.iconservicesagent"; sleep 2; launchctl kickstart $agent & sleep 5; launchctl print $agent | grep -E 'runs|state =|last exit'; try /System/Applications/Notes.app; try /System/Applications/Music.app
-launchctl print $agent | grep -E 'runs|state =|last exit'
+swiftc -o /tmp/dialog /tmp/dialog.swift 2>&1 | grep error:
+try() { /tmp/dialog & local p=$!; for _ in $(seq $1); do kill -0 $p 2>/dev/null || return; sleep 0.5; done; echo "no dialog after $(($1 / 2)) s"; kill $p; }
+state() { launchctl print $agent 2>&1 | grep -E 'runs|^	state =|ould not' | tr '\n' ' '; echo; }
+csrutil status; echo "### with it"; state; try 40
+echo "### without it"; launchctl bootout $agent; echo "bootout: $?"; state; for _ in 1 2 3 4 5; do try 80; done; state
+sleep 60; echo "### a minute later"; state; try 80; try 80
+echo "### disabled for others"; sudo launchctl disable "user/$(id -u)/$name"; echo "disable: $?"; launchctl print-disabled user/$(id -u) | grep icon
 true
