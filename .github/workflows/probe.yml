@@ -13,9 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
-        n: [4, 5]
-        include: [{os: macos-26-intel, n: 4}]
+        os: [macos-26-intel]
+        n: [6, 7]
+        include: [{os: macos-15-intel, n: 6}]
     steps:
       - uses: actions/checkout@v7
       - run: probe/run.sh

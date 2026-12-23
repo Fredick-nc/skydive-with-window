@@ -5,9 +5,9 @@ img() { [ -s "$1" ] && sips -s format jpeg -s formatOptions 40 -Z 1000 "$1" --ou
 sw_vers -productVersion; uname -m; 
 sudo sysadminctl -addUser skydive -fullName Skydive -password $PW 2>&1 | tail -1; sudo createhomedir -c -u skydive >/dev/null 2>&1; sudo -u skydive touch /Users/skydive/.skipbuddy; U=$(id -u skydive)
 for f in /Library/LaunchAgents/*.plist; do l=$(plutil -extract Label raw "$f"); sudo launchctl disable user/$U/$l; done
-swiftc -O pointer.swift -o /tmp/pointer && chmod 755 /tmp/pointer; python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1
+swiftc -O pointer.swift -o /tmp/p && sudo install -m 755 /tmp/p /usr/local/bin/probe-pointer; python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1
 sudo dseditgroup -o create -q com.apple.access_screensharing; sudo dseditgroup -o edit -a skydive -t user com.apple.access_screensharing
-for x in kTCCServicePostEvent kTCCServiceScreenCapture kTCCServiceAccessibility; do for c in "'com.apple.screensharing.agent',0" "'/tmp/pointer',1" "'/usr/sbin/screencapture',1"; do sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('$x',$c,2,4,1,'UNUSED',0)"; done; done
+for x in kTCCServicePostEvent kTCCServiceScreenCapture kTCCServiceAccessibility; do for c in "'com.apple.screensharing.agent',0" "'/usr/local/bin/probe-pointer',1" "'/usr/sbin/screencapture',1"; do sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('$x',$c,2,4,1,'UNUSED',0)"; done; done
 sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist
 cat > /tmp/as-agent <<'A'
 #!/bin/bash
@@ -17,10 +17,14 @@ sudo chown root:wheel $f; sudo launchctl bootstrap gui/$(id -u skydive) $f 2>&1;
 A
 chmod +x /tmp/as-agent
 cat > /tmp/both <<'B'
-echo "1 $(/tmp/as-agent /tmp/pointer)"; echo "  $(/tmp/pointer)"
-echo "2 $(/tmp/as-agent /tmp/pointer hid 200 210)"; echo "  $(/tmp/pointer)"
-echo "3 $(/tmp/as-agent /tmp/pointer session 300 310)"; echo "  $(/tmp/pointer)"
-echo "4 $(/tmp/pointer hid 555 444)"; echo "  $(/tmp/as-agent /tmp/pointer)"
+A="/tmp/as-agent /usr/local/bin/probe-pointer"; C=/usr/local/bin/probe-pointer
+echo "1 $($A)"; echo "  $($C)"
+echo "2 $($A hid 200 210)"; echo "  $($C)"
+echo "3 $($A session 300 310)"; echo "  $($C)"
+echo "4 $($A warp 320 330)"; echo "  $($C)"
+echo "5 $($C hid 555 444)"; echo "  $($A)"
+$C guard 9 > /tmp/guard.txt 2>&1 & sleep 1.5
+echo "6 $($A hid 700 710)"; echo "  $($C)"; wait; cat /tmp/guard.txt
 B
 cat > /tmp/client.py <<P
 import sys, time, subprocess; sys.path.insert(0, '$PWD')
