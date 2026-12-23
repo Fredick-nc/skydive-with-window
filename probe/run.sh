@@ -12,8 +12,8 @@ sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap s
 cat > /tmp/as-agent <<'A'
 #!/bin/bash
 # run a command as a process of the agent's own login session, the way launchd starts its apps
-n=local.probe.$RANDOM; f=/tmp/$n.plist; o=/tmp/out/$n; { echo '<?xml version="1.0"?><plist version="1.0"><dict><key>Label</key><string>'$n'</string><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>'$o'</string><key>StandardErrorPath</key><string>'$o'</string><key>ProgramArguments</key><array>'; for a; do echo "<string>$a</string>"; done; echo '</array></dict></plist>'; } > $f
-sudo chown root:wheel $f; sudo launchctl bootstrap gui/$(id -u skydive) $f 2>&1; sleep 1.6; cat $o; sudo launchctl bootout gui/$(id -u skydive)/$n 2>/dev/null; true
+n=local.probe.$RANDOM; f=/tmp/$n.plist; o=/tmp/out/$n; { echo '<?xml version="1.0"?><plist version="1.0"><dict><key>Label</key><string>'$n'</string><key>RunAtLoad</key><true/><key>ProcessType</key><string>Interactive</string><key>StandardOutPath</key><string>'$o'</string><key>StandardErrorPath</key><string>'$o'</string><key>ProgramArguments</key><array>'; for a; do echo "<string>$a</string>"; done; echo '</array></dict></plist>'; } > $f
+sudo chown root:wheel $f; sudo launchctl bootstrap gui/$(id -u skydive) $f 2>&1; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep .5; [ -s $o ] && break; done; sleep .7; cat $o 2>/dev/null || { echo NOTHING; sudo launchctl print gui/$(id -u skydive)/$n 2>&1 | grep -E 'state|exit|runs|error' | tr '\n' ' '; }; sudo launchctl bootout gui/$(id -u skydive)/$n 2>/dev/null; true
 A
 chmod +x /tmp/as-agent
 cat > /tmp/both <<'B'
@@ -25,7 +25,7 @@ B
 cat > /tmp/client.py <<P
 import sys, time, subprocess; sys.path.insert(0, '$PWD')
 from vnc import VNC
-say = lambda *a: print(time.strftime('%T'), *a, flush=True); sh = lambda c, t=60: say(subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t).stdout)
+say = lambda *a: print(time.strftime('%T'), *a, flush=True); sh = lambda c, t=60: say(subprocess.run(c, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=t).stdout)
 for n in range(4):
     try: v = VNC(5900, 'skydive', '$PW'); break
     except Exception as e: say('again', repr(e)); time.sleep(3)
@@ -33,7 +33,7 @@ say('in')
 for i in range(20):
     time.sleep(4); r = subprocess.run('pgrep -u skydive Dock', shell=True, capture_output=True, text=True).stdout.split()
     if r: break
-sh('echo "Dock $r"; ps -axo user,comm | grep ^skydive | sort | uniq -c | sort -rn | head -40 | cut -c1-120; sudo launchctl print gui/$U 2>&1 | grep -E "session|asid|type" | head'); time.sleep(6)
+sh('echo "Dock $r";'); time.sleep(6)
 sh('bash /tmp/both'); sh('/tmp/as-agent /usr/sbin/screencapture -x $T/inside.png; screencapture -x $T/console.png')
 sh('for f in inside console; do sips -s format jpeg -s formatOptions 40 -Z 1000 $T/\$f.png --out $T/\$f.jpg >/dev/null 2>&1; echo "IMG \$f \$(base64 -i $T/\$f.jpg | tr -d "\\n")"; done')
 try: v.frame('$T/view.png')
