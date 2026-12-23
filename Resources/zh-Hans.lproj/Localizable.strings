@@ -1,0 +1,72 @@
+/* Window */
+"Skydive's Desktop" = "Skydive 的桌面";
+"Take Control" = "接管";
+"Hand Back" = "交还";
+"Watching. Double-click to take control." = "旁观中,双击画面即可接管";
+"You are in control. Click outside or press ⌃⌥⌘H to hand back." = "你正在操作,点击其他窗口或按 ⌃⌥⌘H 即交还";
+
+/* Status pane */
+"Give Skydive a desktop of its own" = "给 Skydive 一个自己的桌面";
+"Skydive works in this window, with its own mouse and keyboard. Yours stay yours." = "Skydive 在这个窗口里工作,有自己的鼠标和键盘。你的鼠标键盘始终归你。";
+"Done" = "已完成";
+"Not done yet" = "未完成";
+"Put the app in the Applications folder" = "把 App 放进「应用程序」文件夹";
+"Both accounts have to be able to open it. Move it there, then open it again." = "两个账户都要能打开它。移过去之后,从那里重新打开。";
+"Show in Finder" = "在访达中显示";
+"Create the agent's account" = "创建智能体的账户";
+"An ordinary account without administrator rights. macOS asks for your password once." = "一个没有管理员权限的普通账户。macOS 会要你输入一次密码。";
+"Create Account…" = "创建账户…";
+"Allow Accessibility" = "允许「辅助功能」";
+"So the app can keep the agent's mouse and keyboard away from yours." = "这样 App 才能把智能体的鼠标键盘和你的分开。";
+"Turn on Screen Sharing" = "打开「屏幕共享」";
+"It brings the agent's desktop into this window. Other computers cannot reach it." = "用来把智能体的桌面显示到这个窗口里。其他电脑连不上它。";
+"Open System Settings" = "打开系统设置";
+"The desktop is off" = "桌面已关闭";
+"Turn On" = "打开";
+"Starting the desktop…" = "正在启动桌面…";
+"Something went wrong" = "出错了";
+"Try Again" = "重试";
+
+/* What macOS shows when it asks for the administrator's password */
+"Skydive Window creates an account for the agent. It can only be used from this Mac." = "Skydive Window 要为智能体创建一个账户,只能在这台 Mac 上使用。";
+"Skydive Window removes the agent's account and everything in it." = "Skydive Window 要删除智能体的账户和其中的所有内容。";
+
+/* Errors */
+"The app may not read the password of the agent's account from your keychain." = "App 没有权限从你的钥匙串读取智能体账户的密码。";
+"The app is no longer allowed to use Accessibility." = "这个 App 的「辅助功能」权限已被关闭。";
+"The agent's desktop does not answer." = "智能体的桌面没有响应。";
+"macOS does not share the screen. Turn Screen Sharing off and on again in System Settings." = "macOS 没有共享屏幕。请在系统设置里把「屏幕共享」关掉再打开。";
+"The agent's account may not use Screen Sharing." = "智能体的账户没有「屏幕共享」的使用权限。";
+"The connection to the agent's desktop has ended." = "与智能体桌面的连接已断开。";
+"This version of macOS answers in an unexpected way: %@" = "这个版本的 macOS 返回了意料之外的内容:%@";
+
+/* Menus */
+"Desktop" = "桌面";
+"Window" = "窗口";
+"About Skydive Window" = "关于 Skydive Window";
+"Hide" = "隐藏";
+"Quit" = "退出";
+"Minimize" = "最小化";
+"Close" = "关闭";
+"Show Window" = "显示窗口";
+"Open Shared Folder" = "打开共享文件夹";
+"First Steps…" = "使用步骤…";
+"Turn Off…" = "关闭桌面…";
+"Remove Desktop…" = "删除桌面…";
+"Not set up yet" = "还没有设置好";
+"Running on its own" = "运行中,与你互不干扰";
+"Running, you are in control" = "运行中,你正在操作";
+
+/* Dialogs */
+"Get Skydive to work on its desktop" = "让 Skydive 在它的桌面上工作";
+"Double-click the picture to take control of the agent's desktop." = "双击画面,接管智能体的桌面。";
+"Open ChatGPT there and sign in. It is a new account, so it does not know your sign-ins." = "在里面打开 ChatGPT 并登录。这是一个新账户,没有你的登录状态。";
+"Set up Skydive and allow the permissions it asks for." = "设置 Skydive,允许它请求的权限。";
+"Give it its task, then switch to any other app. That hands control back, and you both carry on." = "把任务交给它,然后切换到任意其他 App。控制权会自动交还,你们各做各的。";
+"Turn the agent's desktop off?" = "关闭智能体的桌面?";
+"Everything open on it is closed, and unsaved work is lost." = "上面打开的内容都会关闭,未保存的会丢失。";
+"Cancel" = "取消";
+"Turn Off" = "关闭";
+"Remove the agent's desktop?" = "删除智能体的桌面?";
+"The agent's account is deleted with all its files. The shared folder stays. If nothing else needs Screen Sharing, turn it off in System Settings afterwards." = "智能体的账户和其中所有文件都会删除,共享文件夹会保留。如果没有别的地方要用「屏幕共享」,之后可以在系统设置里关掉它。";
+"Remove" = "删除";

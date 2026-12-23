@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Test and build the app
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7 # needs 6.0.3 or later: this repository uses SHA-256 object ids
+      - name: Test
+        run: swift test
+      - name: Build
+        run: make app
+      - name: Check the bundle
+        run: |
+          app="build/Skydive Window.app"
+          plutil -lint "$app/Contents/Info.plist" "$app"/Contents/Resources/*.plist "$app"/Contents/Resources/zh-Hans.lproj/*.strings
+          codesign --verify --strict "$app"
+          sh -n "$app/Contents/Resources/create-desktop.sh"
+          sh -n "$app/Contents/Resources/remove-desktop.sh"
+      - name: Package
+        run: ditto -c -k --keepParent "build/Skydive Window.app" SkydiveWindow.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SkydiveWindow
+          path: SkydiveWindow.zip
+
+  desktop:
+    name: Prove that you and the agent do not disturb each other (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - run: make install
+      - run: Tests/EndToEnd/prepare.sh
+      - run: Tests/EndToEnd/separation.sh
+      - run: Tests/EndToEnd/freefall.sh
+      - run: Tests/EndToEnd/leaving.sh
