@@ -7,12 +7,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
+    name: probe (${{ matrix.os }}-${{ matrix.n }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 7
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel]
+        os: [macos-26-intel]
+        n: [1, 2, 3]
+        include: [{os: macos-15-intel, n: 1}]
     steps:
       - uses: actions/checkout@v7
       - run: probe/run.sh

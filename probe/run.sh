@@ -2,9 +2,9 @@
 # Temporary: does a second account's desktop on the same Mac have a pointer of its own?
 cd "$(dirname "$0")"; PW=probe-1234; T=/tmp/out; mkdir -p $T; chmod 777 $T; lim() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
 img() { [ -s "$1" ] && sips -s format jpeg -s formatOptions 40 -Z 1000 "$1" --out "$1.jpg" >/dev/null 2>&1 && echo "IMG $2 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-sw_vers -productVersion; uname -m; ls /Library/LaunchAgents /Library/LaunchDaemons ~/Library/LaunchAgents; ps -o user,ppid,command -p $PPID | cut -c1-200
+sw_vers -productVersion; uname -m; 
 sudo sysadminctl -addUser skydive -fullName Skydive -password $PW 2>&1 | tail -1; sudo createhomedir -c -u skydive >/dev/null 2>&1; sudo -u skydive touch /Users/skydive/.skipbuddy; U=$(id -u skydive)
-for f in /Library/LaunchAgents/*.plist; do l=$(plutil -extract Label raw "$f"); for d in gui user; do sudo launchctl disable $d/$U/$l; done; echo "off for skydive: $l"; done
+for f in /Library/LaunchAgents/*.plist; do l=$(plutil -extract Label raw "$f"); sudo launchctl disable user/$U/$l; done
 swiftc -O pointer.swift -o /tmp/pointer && chmod 755 /tmp/pointer; python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1
 sudo dseditgroup -o create -q com.apple.access_screensharing; sudo dseditgroup -o edit -a skydive -t user com.apple.access_screensharing
 for x in kTCCServicePostEvent kTCCServiceScreenCapture kTCCServiceAccessibility; do for c in "'com.apple.screensharing.agent',0" "'/tmp/pointer',1" "'/usr/sbin/screencapture',1"; do sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('$x',$c,2,4,1,'UNUSED',0)"; done; done
@@ -25,14 +25,19 @@ B
 cat > /tmp/client.py <<P
 import sys, time, subprocess; sys.path.insert(0, '$PWD')
 from vnc import VNC
-v = VNC(5900, 'skydive', '$PW'); say = lambda *a: print(time.strftime('%T'), *a, flush=True)
-time.sleep(4); v.frame('$T/a.png'); v.type('$PW'); v.key(0xff0d); say('typed')
-for i in range(12):
-    time.sleep(4); r = subprocess.run('pgrep -lu skydive | wc -l; pgrep -u skydive Dock', shell=True, capture_output=True, text=True).stdout.split(); say('processes, Dock', r)
-    if len(r) > 1: break
-time.sleep(8); v.frame('$T/b.png'); say(subprocess.run(['bash', '/tmp/both'], capture_output=True, text=True, timeout=60).stdout); v.frame('$T/c.png')
-v.click(700, 500); time.sleep(1); say(subprocess.run('echo "after a click in the window at 700,500: $(/tmp/as-agent /tmp/pointer)"; /tmp/pointer', shell=True, capture_output=True, text=True, timeout=20).stdout); v.frame('$T/d.png')
+say = lambda *a: print(time.strftime('%T'), *a, flush=True); sh = lambda c, t=60: say(subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t).stdout)
+for n in range(4):
+    try: v = VNC(5900, 'skydive', '$PW'); break
+    except Exception as e: say('again', repr(e)); time.sleep(3)
+say('in')
+for i in range(20):
+    time.sleep(4); r = subprocess.run('pgrep -u skydive Dock', shell=True, capture_output=True, text=True).stdout.split()
+    if r: break
+sh('echo "Dock $r"; ps -axo user,comm | grep ^skydive | sort | uniq -c | sort -rn | head -40 | cut -c1-120; sudo launchctl print gui/$U 2>&1 | grep -E "session|asid|type" | head'); time.sleep(6)
+sh('bash /tmp/both'); sh('/tmp/as-agent /usr/sbin/screencapture -x $T/inside.png; screencapture -x $T/console.png')
+sh('for f in inside console; do sips -s format jpeg -s formatOptions 40 -Z 1000 $T/\$f.png --out $T/\$f.jpg >/dev/null 2>&1; echo "IMG \$f \$(base64 -i $T/\$f.jpg | tr -d "\\n")"; done')
+try: v.frame('$T/view.png')
+except Exception as e: say('frame', repr(e))
 P
-lim 200 python3 -u /tmp/client.py; lim 10 /tmp/as-agent /usr/sbin/screencapture -x $T/inside.png; lim 10 screencapture -x $T/console.png
-for f in a b c d inside console; do img $T/$f.png $f; done; ls -t /Library/Logs/DiagnosticReports | head -5
+lim 220 python3 -u /tmp/client.py; img $T/view.png view
 true
