@@ -38,3 +38,16 @@ jobs:
           name: SkydiveWindow
           path: SkydiveWindow.zip
 
+  desktop:
+    name: Prove that you and the agent do not disturb each other (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - run: make install
+      - run: Tests/EndToEnd/Desktop/prepare.sh
+      - run: Tests/EndToEnd/Desktop/run.sh

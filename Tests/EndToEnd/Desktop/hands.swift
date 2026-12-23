@@ -1,0 +1,98 @@
+// Stands in for a hand on the mouse and keyboard, the person's or the agent's: it posts to the login session's
+// own hardware level, the way Skydive does.
+//
+// hands where                    prints the pointer's position
+// hands move X Y                 moves it there
+// hands click X Y [COUNT]        clicks there
+// hands type TEXT                types
+// hands press KEYCODE [cmd]      presses one key
+// hands window                   prints the position and size of the app's window, or nothing if it is not on screen
+// hands picture move|click X Y [COUNT]   the same, at the place in the app's window that shows this point of the desktop
+// hands note FILE                shows a text field at 300,300 and keeps its content in FILE
+import AppKit
+
+let arguments = Array(CommandLine.arguments.dropFirst())
+let desktop = CGSize(width: 1920, height: 1080)
+
+func post(_ event: CGEvent?) {
+    event?.post(tap: .cghidEventTap)
+    usleep(30_000)
+}
+
+func mouse(_ type: CGEventType, _ point: CGPoint, clicks: Int = 0) {
+    let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+    if clicks > 0 { event?.setIntegerValueField(.mouseEventClickState, value: Int64(clicks)) }
+    post(event)
+}
+
+func click(_ point: CGPoint, count: Int) {
+    mouse(.mouseMoved, point)
+    for click in 1...count {
+        mouse(.leftMouseDown, point, clicks: click)
+        mouse(.leftMouseUp, point, clicks: click)
+    }
+}
+
+func press(_ key: CGKeyCode, _ flags: CGEventFlags = [], text: String? = nil) {
+    for down in [true, false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        event?.flags = flags
+        if let text { event?.keyboardSetUnicodeString(stringLength: text.utf16.count, unicodeString: Array(text.utf16)) }
+        post(event)
+    }
+}
+
+func appWindow() -> CGRect? {
+    let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+    return windows.first { $0[kCGWindowOwnerName as String] as? String == "Skydive Window" && $0[kCGWindowLayer as String] as? Int == 0 }
+        .flatMap { CGRect(dictionaryRepresentation: $0[kCGWindowBounds as String] as! CFDictionary) }
+}
+
+func perform(_ action: [String], at place: (CGPoint) -> CGPoint) {
+    let point = place(CGPoint(x: Double(action[1])!, y: Double(action[2])!))
+    if action[0] == "move" { mouse(.mouseMoved, point) } else { click(point, count: action.count > 3 ? Int(action[3])! : 1) }
+}
+
+final class Note: NSObject, NSTextFieldDelegate {
+    let file: URL
+    init(file: URL) { self.file = file }
+    func controlTextDidChange(_ notification: Notification) {
+        try? (notification.object as? NSTextField)?.stringValue.write(to: file, atomically: true, encoding: .utf8)
+    }
+}
+
+func showNote(_ path: String) {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let screen = NSScreen.main!.frame
+    let window = NSWindow(contentRect: NSRect(x: 300, y: screen.height - 500, width: 500, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 500, height: 200))
+    let note = Note(file: URL(fileURLWithPath: path))
+    field.font = .systemFont(ofSize: 36)
+    field.delegate = note
+    window.title = "Note"
+    window.contentView?.addSubview(field)
+    window.level = .floating
+    window.makeKeyAndOrderFront(nil)
+    app.activate(ignoringOtherApps: true)
+    withExtendedLifetime(note) { app.run() }
+}
+
+switch arguments[0] {
+case "where":
+    let point = CGEvent(source: nil)!.location
+    print(Int(point.x), Int(point.y))
+case "move", "click": perform(arguments) { $0 }
+case "type": for character in arguments[1] { press(0, text: String(character)) }
+case "press": press(CGKeyCode(arguments[1])!, arguments.count > 2 ? .maskCommand : [])
+case "window": if let frame = appWindow() { print(Int(frame.minX), Int(frame.minY), Int(frame.width), Int(frame.height)) }
+case "picture":
+    guard let frame = appWindow() else { print("no window"); exit(1) }
+    let margin = 4.0 // the border around the picture
+    let scale = (frame.width - 2 * margin) / desktop.width
+    perform(Array(arguments.dropFirst())) {
+        CGPoint(x: frame.minX + margin + $0.x * scale, y: frame.maxY - margin - (desktop.height - $0.y) * scale)
+    }
+case "note": showNote(arguments[1])
+default: print("unknown"); exit(1)
+}
