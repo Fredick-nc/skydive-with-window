@@ -23,8 +23,10 @@ echo "2 $($A hid 200 210)"; echo "  $($C)"
 echo "3 $($A session 300 310)"; echo "  $($C)"
 echo "4 $($A warp 320 330)"; echo "  $($C)"
 echo "5 $($C hid 555 444)"; echo "  $($A)"
-$C guard 9 > /tmp/guard.txt 2>&1 & sleep 1.5
-echo "6 $($A hid 700 710)"; echo "  $($C)"; wait; cat /tmp/guard.txt
+$C guard 7 > /tmp/guard.txt 2>&1 & sleep 1.5
+echo "6 guard at the console: $($A hid 700 710)"; echo "  $($C)"; wait; cat /tmp/guard.txt
+$A forward 14 > /tmp/guard2.txt 2>&1 & sleep 3
+echo "7 forward in the agent's session: $($A hid 720 730)"; echo "  $($C)"; echo "  $($A)"; echo "8 $($C hid 640 650)"; echo "  $($A)"; wait; cat /tmp/guard2.txt; cat /tmp/out/local.probe.* | grep guard
 B
 cat > /tmp/client.py <<P
 import sys, time, subprocess; sys.path.insert(0, '$PWD')
@@ -40,7 +42,8 @@ for i in range(20):
 sh('echo "Dock $r";'); time.sleep(6)
 sh('bash /tmp/both'); sh('/tmp/as-agent /usr/sbin/screencapture -x $T/inside.png; screencapture -x $T/console.png')
 sh('for f in inside console; do sips -s format jpeg -s formatOptions 40 -Z 1000 $T/\$f.png --out $T/\$f.jpg >/dev/null 2>&1; echo "IMG \$f \$(base64 -i $T/\$f.jpg | tr -d "\\n")"; done')
-try: v.frame('$T/view.png')
+try:
+    for i in range(3): v.point(300 + i * 60, 300); time.sleep(2); v.frame('$T/view.png')
 except Exception as e: say('frame', repr(e))
 P
 lim 220 python3 -u /tmp/client.py; img $T/view.png view

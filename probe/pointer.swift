@@ -1,16 +1,17 @@
 import AppKit
 // pointer [hid|session|warp X Y] -> where this session's pointer is, before and after posting a move
-// pointer guard SECONDS          -> stop moves that other programs post at the HID level, and list them
+// pointer guard|forward SECONDS  -> stop moves that other programs post at the HID level; forward: post them to this session
 let s = (CGSessionCopyCurrentDictionary() as? [String: Any]) ?? [:], a = CommandLine.arguments
 func at() -> String { let p = CGEvent(source: nil)!.location; return "\(Int(p.x)),\(Int(p.y))" }
 if a.count == 3 {
     let tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: 1 << CGEventType.mouseMoved.rawValue, callback: { _, _, event, _ in
         let pid = event.getIntegerValueField(.eventSourceUnixProcessID), uid = event.getIntegerValueField(.eventSourceUserID)
-        print("guard saw pid=\(pid) uid=\(uid) at \(event.location)"); return pid == 0 ? Unmanaged.passUnretained(event) : nil
+        print("guard saw pid=\(pid) uid=\(uid) at \(event.location)"); fflush(stdout); if pid == 0 { return Unmanaged.passUnretained(event) }
+        if CommandLine.arguments[1] == "forward" { event.copy()?.post(tap: .cgSessionEventTap) }; return nil
     }, userInfo: nil)
     guard let tap else { print("no tap"); exit(1) }
     CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
-    print("guard on"); RunLoop.main.run(until: Date(timeIntervalSinceNow: Double(a[2])!)); exit(0)
+    print("guard on"); fflush(stdout); RunLoop.main.run(until: Date(timeIntervalSinceNow: Double(a[2])!)); exit(0)
 }
 let before = at()
 if a.count == 4 {
