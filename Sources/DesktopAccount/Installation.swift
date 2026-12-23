@@ -13,5 +13,5 @@ public enum Installation {
     /// Both accounts can read and write everything in it.
     public static let sharedFolder = URL(fileURLWithPath: "/Users/Shared/Skydive Shared")
 
-    public static var isInPlace: Bool { Bundle.main.bundleURL.standardizedFileURL == app }
+    public static var isInPlace: Bool { Bundle.main.bundlePath == app.path }
 }

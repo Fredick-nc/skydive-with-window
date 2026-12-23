@@ -12,7 +12,17 @@ password="ci-$RANDOM$RANDOM"
 
 # Step 2 of the setup window, with sudo in place of macOS's password prompt
 sudo /bin/sh "$app/Contents/Resources/create-desktop.sh" "$account" "$password" "$(id -u)"
-security add-generic-password -a "$account" -s "$id" -w "$password" -A
+
+# The app puts the password into the keychain itself. Here it finds it there, in a keychain that lets it.
+keychain=ci.keychain
+security create-keychain -p ci "$keychain"
+security default-keychain -s "$keychain"
+security unlock-keychain -p ci "$keychain"
+security set-keychain-settings "$keychain" # never lock it again
+security add-generic-password -a "$account" -s "$id" -w "$password" -A "$keychain"
+signature="$(codesign -dvvv "$app" 2>&1 | sed -n 's/^CDHash=//p')"
+security set-generic-password-partition-list -a "$account" -s "$id" -S "apple-tool:,apple:,cdhash:$signature" -k ci "$keychain" >/dev/null
+
 defaults write "$id" knowsFirstSteps -bool true
 
 # Steps 3 and 4: what the switches in System Settings do

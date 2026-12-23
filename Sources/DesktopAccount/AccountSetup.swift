@@ -4,7 +4,7 @@ import Foundation
 /// both can be repeated safely.
 @MainActor
 public enum AccountSetup {
-    public static var isDone: Bool { AgentAccount.userID != nil && AgentAccount.password != nil }
+    public static var isDone: Bool { AgentAccount.userID != nil && AgentAccount.hasPassword }
 
     /// `prompt` is what macOS shows when it asks for the administrator's password.
     public static func create(prompt: String) throws {

@@ -19,6 +19,9 @@ public enum AgentAccount {
         return (result as? Data).flatMap { String(data: $0, encoding: .utf8) }
     }
 
+    /// Looking does not make macOS ask whether the app may read it.
+    static var hasPassword: Bool { SecItemCopyMatching(keychainItem as CFDictionary, nil) == errSecSuccess }
+
     static func newPassword() -> String {
         // The random generator of the standard library is the system's cryptographic one.
         String((0..<24).map { _ in "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789".randomElement()! })

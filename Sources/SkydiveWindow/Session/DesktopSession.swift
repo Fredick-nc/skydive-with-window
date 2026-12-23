@@ -63,8 +63,10 @@ final class DesktopSession: ObservableObject {
 
     func powerOn() async {
         guard phase != .starting, phase != .running else { return }
-        guard SetupStep.allCases.allSatisfy(\.isDone), let userID = AgentAccount.userID, let password = AgentAccount.password else {
-            return waitForSetup()
+        guard SetupStep.allCases.allSatisfy(\.isDone), let userID = AgentAccount.userID else { return waitForSetup() }
+        guard let password = AgentAccount.password else {
+            phase = .failed(L("The app may not read the password of the agent's account from your keychain."))
+            return
         }
         phase = .starting
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "The agent is working")

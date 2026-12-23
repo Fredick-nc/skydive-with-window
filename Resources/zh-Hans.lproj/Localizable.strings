@@ -32,6 +32,7 @@
 "Skydive Window removes the agent's account and everything in it." = "Skydive Window 要删除智能体的账户和其中的所有内容。";
 
 /* Errors */
+"The app may not read the password of the agent's account from your keychain." = "App 没有权限从你的钥匙串读取智能体账户的密码。";
 "The app is no longer allowed to use Accessibility." = "这个 App 的「辅助功能」权限已被关闭。";
 "The agent's desktop does not answer." = "智能体的桌面没有响应。";
 "macOS does not share the screen. Turn Screen Sharing off and on again in System Settings." = "macOS 没有共享屏幕。请在系统设置里把「屏幕共享」关掉再打开。";
