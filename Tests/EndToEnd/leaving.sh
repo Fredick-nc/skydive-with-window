@@ -11,13 +11,7 @@ in_app 'set frontmost to true'
 IFS=', ' read -r x y < <(in_app 'get position of menu bar item "Desktop" of menu bar 1')
 me click $((x + 10)) $((y + 10)); sleep 1
 me type "Turn"; me press 36; sleep 2 # chooses "Turn Off…"
-for _ in $(seq 15); do
-  in_app 'click button "Turn Off" of window 1' >/dev/null 2>&1 && break
-  # The dialog waits for its icon. On GitHub's Macs with macOS 26 the program that has it crashes at every start,
-  # and macOS starts it less and less often.
-  launchctl kickstart "gui/$(id -u)/com.apple.iconservices.iconservicesagent" || true
-  sleep 2
-done
+for _ in $(seq 30); do in_app 'click button "Turn Off" of window 1' >/dev/null 2>&1 && break; sleep 1; done
 for _ in $(seq 30); do pgrep -u "$agent_id" -x Dock >/dev/null || break; sleep 1; done
 check "the agent is logged out" "$(pgrep -u "$agent_id" -x Dock || echo out)" out
 check "and the app still runs" "$(pgrep -u "$(id -u)" -x SkydiveWindow >/dev/null && echo yes)" yes

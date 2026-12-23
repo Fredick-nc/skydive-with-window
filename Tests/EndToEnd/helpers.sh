@@ -65,6 +65,8 @@ diagnose() { # what is there, for the log of a failed run
   echo "--- the app and its connections"
   pgrep -lf SkydiveWindow || true
   lsof -a -p "$(pgrep -u "$(id -u)" -x SkydiveWindow)" -i 2>/dev/null || true
+  echo "--- what the app is waiting for"
+  sample "$(pgrep -u "$(id -u)" -x SkydiveWindow)" 1 -file /dev/stdout 2>/dev/null | sed -n '/com.apple.main-thread/,/ Thread_/p' | sed -E 's/^[ +!:|]*//' | tail -25 | cut -c1-140 || true
   echo "--- the relay"
   sudo launchctl print "gui/$agent_id/io.github.fredick-nc.skydive-window.relay" 2>&1 | grep -E 'state|pid|exit|runs|path|not find' || true
   sudo ls -la "/Library/Application Support/Skydive Window/relay" "/Users/skydive-window/Library/LaunchAgents" || true

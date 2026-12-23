@@ -48,3 +48,7 @@ sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensh
 for agent in /Library/LaunchAgents/*.plist; do
   sudo launchctl disable "user/$(id -u "$account")/$(plutil -extract Label raw "$agent")"
 done
+
+# In GitHub's image of macOS 26 the program that has the icons crashes at every start, and macOS starts it less and
+# less often. Until it does, everything that needs an icon hangs, dialogs for example. So it is started all the time.
+nohup bash -c "while sleep 5; do launchctl kickstart gui/$(id -u)/com.apple.iconservices.iconservicesagent; done" >/dev/null 2>&1 &
