@@ -3,7 +3,7 @@ import hashlib, os, socket, struct, sys, time, zlib
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 class VNC:
-    def __init__(self, port, user, password, init=1):
+    def __init__(self, port, user, password, init=0xc1):
         self.s = socket.create_connection(("127.0.0.1", port), 10); self.s.settimeout(20)
         print("server", self.read(12)); self.s.sendall(b"RFB 003.889\n")
         types = list(self.read(self.read(1)[0])); print("security", types)
@@ -11,13 +11,20 @@ class VNC:
         gen, n = struct.unpack(">HH", self.read(4)); prime = int.from_bytes(self.read(n), "big"); peer = int.from_bytes(self.read(n), "big")
         secret = int.from_bytes(os.urandom(n), "big") % prime
         key = hashlib.md5(pow(peer, secret, prime).to_bytes(n, "big")).digest()
-        field = lambda t: t.encode() + b"\0" + os.urandom(63 - len(t))
+        field = lambda t: t.encode().ljust(64, b"\0")
         e = Cipher(algorithms.AES(key), modes.ECB()).encryptor()
         self.s.sendall(e.update(field(user) + field(password)) + pow(gen, secret, prime).to_bytes(n, "big"))
         result = struct.unpack(">I", self.read(4))[0]; print("auth", result)
         if result: print(self.s.recv(400)); sys.exit(3)
         self.s.sendall(bytes([init]))
-        head = self.read(24); self.w, self.h = struct.unpack(">HH", head[:4]); print("screen", self.w, self.h, head[4:20].hex(), self.read(struct.unpack(">I", head[20:])[0]))
+        head = self.read(24); self.w, self.h = struct.unpack(">HH", head[:4]); name = self.read(struct.unpack(">I", head[20:])[0]); print("screen", self.w, self.h, name.hex())
+        flags = struct.unpack(">I", name[2:6])[0] if init & 0x40 else 0; print("flags", hex(flags))
+        if flags & 4:
+            info = self.read(struct.unpack(">H", self.read(2))[0]); print("session question: allowed", hex(struct.unpack(">I", info[2:6])[0]), "console user", info[10:].split(b"\0")[0])
+            e = Cipher(algorithms.AES(key), modes.ECB()).encryptor()
+            body = struct.pack(">HIBx", 2, 0, 2) + b"Skydive Window".ljust(64, b"\0") + e.update(field(user) + field(password))
+            self.s.sendall(struct.pack(">H", len(body)) + body); t = time.time()
+            self.s.settimeout(60); r = self.read(struct.unpack(">H", self.read(2))[0]); print("session answer", r.hex(), f"after {time.time()-t:.1f}s"); self.s.settimeout(20)
         self.s.sendall(struct.pack(">BxxxBBBBHHHBBBxxx", 0, 32, 24, 0, 1, 255, 255, 255, 16, 8, 0))
         self.s.sendall(struct.pack(">BxHi", 2, 1, 0) + b"")
         self.fb = bytearray(self.w * self.h * 4)

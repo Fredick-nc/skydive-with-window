@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        how: [group, tcc]
+        how: [client, viewer]
     steps:
       - uses: actions/checkout@v7
       - run: probe/run.sh ${{ matrix.how }}
