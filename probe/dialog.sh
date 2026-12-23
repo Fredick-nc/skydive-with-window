@@ -18,10 +18,15 @@ import AppKit
 let app = NSApplication.shared; app.setActivationPolicy(.regular); app.finishLaunching(); app.activate(ignoringOtherApps: true)
 let a = NSAlert(); a.messageText = "A plain alert"; a.addButton(withTitle: "Cancel"); a.addButton(withTitle: "Do it"); print(a.runModal().rawValue)
 S
-swiftc -o /tmp/plainalert /tmp/alert.swift 2>/dev/null; /tmp/plainalert & plain=$!; sleep 4; echo "a plain alert:"; /tmp/windows plainalert; shot plain; kill $plain
-open "/Applications/Skydive Window.app"; sleep 6; echo "before:"; /tmp/windows Skydive; echo "AX: [$(in_app 'get name of windows')]"
-choose() { IFS=', ' read -r x y < <(in_app 'get position of menu bar item "Desktop" of menu bar 1'); me click $((x + 10)) $((y + 10)); sleep 1; me type "$1"; sleep 0.3; me press 36; }
-choose First; for s in 2 6; do sleep $s; echo "First Steps, after $s more s:"; /tmp/windows Skydive; echo "AX: [$(in_app 'get name of windows')] [$(in_app 'get name of buttons of window 1')]"; shot first$s; done
-sample SkydiveWindow 1 -file /tmp/sample.txt >/dev/null 2>&1; sed -n '/Call graph/,/^    [0-9]* Thread_[0-9]*  *[^m]*$/p' /tmp/sample.txt | grep -v '^$' | head -60 | cut -c1-200
-me press 36; sleep 2; echo "after Return:"; /tmp/windows Skydive; echo "AX: [$(in_app 'get name of windows')]"; shot closed
+swiftc -o /tmp/plainalert /tmp/alert.swift 2>/dev/null; stack() { sample $1 1 -file /tmp/sample.txt >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' /tmp/sample.txt | sed -E 's/^[ +!:|]*//' | grep -n '' | sed -n '1,400p' | grep -A60 'NSAlert init\|runModal' | cut -c1-170 | head -${2:-60}; }
+/tmp/plainalert > /tmp/answer & plain=$!
+for s in 3 10 30 60; do sleep $s; echo "a plain alert, $s s later:"; /tmp/windows plainalert; done; shot plain; stack $plain; echo "icons:"; ps -axo pid,state,etime,comm | grep -iE 'icon|coreui|MTLCompiler' | grep -v grep
+kill $plain
+cat > /tmp/image.swift <<'S'
+import AppKit
+let from = Date(); func say(_ s: String) { print(String(format: "%.1f ", Date().timeIntervalSince(from)) + s); fflush(stdout) }
+_ = NSApplication.shared
+say("symbol \(NSImage(systemSymbolName: "eye", accessibilityDescription: nil)!.size)"); say("caution \(NSImage(named: NSImage.cautionName)!.size)"); say("icon \(NSImage(named: NSImage.applicationIconName)!.size)"); say("alert \(NSAlert().messageText)")
+S
+swiftc -o /tmp/image /tmp/image.swift 2>/dev/null; /tmp/image & image=$!; sleep 40; kill $image 2>/dev/null
 true

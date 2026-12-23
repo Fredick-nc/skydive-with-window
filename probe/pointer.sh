@@ -15,14 +15,14 @@ connect; since=$SECONDS
 until pgrep -u "$agent_id" -x Dock >/dev/null; do sleep 1; [ $SECONDS -lt 420 ] || { echo "no desktop"; cat /tmp/client.log; exit 1; }; done; echo "Dock after $((SECONDS - since)) s"; sleep 15
 kill $client; sleep 1; connect; sleep 30 # a silent login is retried after the limit
 /tmp/me move 1111 777; echo "mine: $(/tmp/me where)"
+report() { # report <name>
+  awk -v s="$(head -1 /tmp/run | cut -d' ' -f1)" '$1 >= s' "$1" | grep -vE 'entered|EXITED|moves$' | sort -s -n -k1,1 - <(grep -vE 'after a click|===' /tmp/run) > /tmp/seen
+  awk -v name="$2" '/ try [0-9]+$/{if(t!=""&&!ok){bad++; print "  FAILED " t} t="";n++;ok=0} {l=$0; sub(/^[0-9.]+ +/,"",l); sub("app: ","",l); t=t " | " substr($1,length($1)-5) " " l; if(l~/CHOSE Two/)ok=1} END{if(!ok){bad++; print "  FAILED " t} print name ": " n-bad " of " n}' /tmp/seen
+}
+"$hands" app > /tmp/mine.log 2>&1 & mine=$!; sleep 4
+"$hands" run session 60 > /tmp/run; report /tmp/mine.log "on the person's desktop"; kill $mine
 as_agent_in_background app "$hands" app; sleep 4
-[ "$1" = a ] && modes="session cover free" || modes="cover session2 free2"
-for mode in $modes; do
-  [ $mode = cover ] && { as_agent_in_background cover "$hands" cover; sleep 2; }
-  echo; as_agent "$hands" run $mode 30 > /tmp/run; cat /tmp/run
-  awk -v s="$(head -1 /tmp/run | cut -d' ' -f1)" '$1 >= s' "$shared/app.log" > /tmp/seen
-  echo "$mode: $(grep -c 'CHOSE Two' /tmp/seen) of 30 chosen, $(grep -c SETTINGS /tmp/seen) times the Apple menu, exits: $(grep -oE 'EXITED at [-0-9,]+' /tmp/seen | sort | uniq -c | sort -rn | head -3 | tr '\n' ';') mine: $(/tmp/me where)"
-  /tmp/me move 1200 800; echo "mine can move: $(/tmp/me where)"; /tmp/me move 1111 777; [ $mode = cover ] && sudo launchctl bootout "gui/$agent_id/local.cover"
-done
-for f in /tmp/pics/*.jpg; do sips -Z 1400 $f >/dev/null 2>&1; echo "IMG $(basename $f .jpg) $(base64 -i $f | tr -d '\n')"; done
+as_agent "$hands" run session 60 > /tmp/run; report "$shared/app.log" "on the agent's desktop"
+as_agent_in_background cover "$hands" cover; sleep 2
+as_agent "$hands" run cover 60 > /tmp/run; report "$shared/app.log" "with the corner covered"
 true

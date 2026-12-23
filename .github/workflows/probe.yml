@@ -8,14 +8,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: probe (${{ matrix.os }}-15-${{ matrix.what }})
+    name: probe (${{ matrix.os }}-17-${{ matrix.what }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         os: [macos-26-intel]
-        what: [dialog.sh, pointer.sh a, pointer.sh b]
+        what: [dialog.sh, pointer.sh, path.sh]
+        include: [{ os: macos-15-intel, what: path.sh }]
     steps:
       - uses: actions/checkout@v7
       - run: make install

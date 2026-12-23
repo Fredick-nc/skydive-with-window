@@ -19,13 +19,18 @@ final class Page: NSView {
     override func mouseDragged(with e: NSEvent) { moves += 1 }
     override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
 }
-final class Menu: NSObject { @objc func chosen(_ i: NSMenuItem) { say("   app: CHOSE \(i.title)") } }
+final class Menu: NSObject, NSMenuDelegate {
+    @objc func chosen(_ i: NSMenuItem) { say("   app: CHOSE \(i.title)") }
+    func menuWillOpen(_ m: NSMenu) { say("   app: menu opens") }
+    func menuDidClose(_ m: NSMenu) { say("   app: menu closes") }
+    func menu(_ m: NSMenu, willHighlight i: NSMenuItem?) { say("   app: highlights \(i?.title ?? "nothing")") }
+}
 
 if a[1] == "app" {
     let app = NSApplication.shared; app.setActivationPolicy(.regular)
     let menu = Menu(), bar = NSMenu(), first = NSMenuItem(), items = NSMenu()
     for t in ["One", "Two", "Three", "Four"] { items.addItem(withTitle: t, action: #selector(Menu.chosen), keyEquivalent: "").target = menu }
-    first.submenu = items; bar.addItem(first); app.mainMenu = bar
+    items.delegate = menu; first.submenu = items; bar.addItem(first); app.mainMenu = bar
     let w = NSWindow(contentRect: NSRect(x: 300, y: NSScreen.main!.frame.height - 700, width: 900, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
     w.contentView = Page(); w.acceptsMouseMovedEvents = true; w.makeKeyAndOrderFront(nil); app.activate(ignoringOtherApps: true)
     Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
@@ -67,7 +72,7 @@ if mode == "legacy", legacy == nil { say("not there"); exit(0) }
 var after: [String] = []
 for n in 1...count {
     move(CGPoint(x: 800, y: 600), start); click(start); usleep(200_000); after.append(at())
-    move(start, title); click(title); usleep(400_000); move(title, item, 6); usleep(150_000); if n % 5 == 0 { tell("save \(mode)-\(n)") }; usleep(100_000); click(item); usleep(900_000)
+    move(start, title); say("try \(n)"); click(title); usleep(400_000); move(title, item, 6); usleep(150_000); if n % 5 == 0 { tell("save \(mode)-\(n)") }; usleep(100_000); say("   clicks the item"); click(item); usleep(900_000)
     for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cgSessionEventTap) }; usleep(200_000)
 }
 say("after a click: \(after)")
