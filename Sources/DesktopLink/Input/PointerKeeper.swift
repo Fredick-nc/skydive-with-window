@@ -4,23 +4,22 @@ import CoreGraphics
 ///
 /// Whenever a program here moves the pointer the way a mouse does, macOS puts it in the corner of the screen,
 /// because the mouse belongs to the session on the Mac's own screen. The event that the relay posts moves it to
-/// the right place, but now and then macOS is the later one of the two.
+/// the right place, but now and then macOS is the later one of the two. On a busy Mac it can be a good deal later.
 struct PointerKeeper {
     private var place: CGEvent?
-    private var checksLeft = 0
 
-    /// How many milliseconds after the last event the next check is due. -1 when there is nothing to check.
-    var pause: Int32 { checksLeft > 0 ? 10 : -1 }
+    /// How many milliseconds to wait before the next check. -1 when there is nothing to check.
+    private(set) var pause: Int32 = -1
 
     mutating func follow(_ event: CGEvent) {
         guard event.isFromMouse else { return }
         place = event
-        checksLeft = 10
+        pause = 10
     }
 
     mutating func check() {
-        guard checksLeft > 0, let place, let now = CGEvent(source: nil)?.location else { return }
-        checksLeft -= 1
+        guard pause > 0, let place, let now = CGEvent(source: nil)?.location else { return }
+        pause = pause < 300 ? pause * 2 : -1
         if hypot(now.x - place.location.x, now.y - place.location.y) > 1 { place.moveToSamePlace()?.post(tap: .cgSessionEventTap) }
     }
 }

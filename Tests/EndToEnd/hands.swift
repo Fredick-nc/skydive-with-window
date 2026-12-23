@@ -5,7 +5,7 @@
 // hands move X Y                 moves it there
 // hands move X Y hid             moves it there with IOHIDPostEvent, the other way Skydive offers
 // hands click X Y [COUNT]        clicks there
-// hands astray COUNT             clicks at COUNT places around 500,400 and prints how often the pointer did not stay there
+// hands astray COUNT             clicks at COUNT places around 500,400 and prints where the pointer did not stay there
 // hands sweep X Y SECONDS        moves to and fro there, as fast as a real hand
 // hands type TEXT                types
 // hands press KEYCODE [cmd]      presses one key
@@ -48,14 +48,19 @@ func click(_ point: CGPoint, count: Int) {
     }
 }
 
-func astray(_ count: Int) -> Int {
-    (0..<count).filter { step in
+func astray(_ count: Int) {
+    for step in 0..<count {
         let point = CGPoint(x: 340 + step * 37 % 400, y: 350 + step * 23 % 110)
         click(point, count: 1)
-        usleep(400_000)
-        let place = CGEvent(source: nil)!.location
-        return hypot(place.x - point.x, place.y - point.y) > 1
-    }.count
+        // A busy Mac takes its time to bring the pointer there. One that went astray does not come back.
+        var place = CGPoint.zero, rest = 0
+        for _ in 0..<100 where rest < 6 {
+            usleep(50_000)
+            place = CGEvent(source: nil)!.location
+            rest = hypot(place.x - point.x, place.y - point.y) > 1 ? 0 : rest + 1
+        }
+        if rest < 6 { print("at \(place) instead of \(point)") }
+    }
 }
 
 func press(_ key: CGKeyCode, _ flags: CGEventFlags = [], text: String? = nil) {
@@ -120,7 +125,7 @@ case "where":
     let point = CGEvent(source: nil)!.location
     print(Int(point.x), Int(point.y))
 case "move", "click", "sweep": perform(arguments) { $0 }
-case "astray": print(astray(Int(arguments[1])!))
+case "astray": astray(Int(arguments[1])!)
 case "type": for character in arguments[1] { press(0, text: String(character)) }
 case "press": press(CGKeyCode(arguments[1])!, arguments.count > 2 ? .maskCommand : [])
 case "window": if let frame = appWindow() { print(Int(frame.minX), Int(frame.minY), Int(frame.width), Int(frame.height)) }
