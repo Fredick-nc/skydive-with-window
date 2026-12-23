@@ -41,14 +41,14 @@ act "click $field" 'type "Jev"' "click $button"
 check "it works on its own desktop" "$(read_field result-label)" "Results for Jev"
 check "and not with your pointer" "$(me where)" "111 112"
 
-(for step in $(seq 60); do "$hands" move $((300 + step * 5)) 900; sleep 0.05; done) &
+"$hands" sweep 600 900 8 &
 act "click $field" 'wait 2000' 'type " one"'
 wait $!
 check "your mouse does not stop it" "$(read_field search-field)" "Jev one"
 
 open "/Applications/Skydive Window.app"; sleep 1
 me picture click 1200 300 2 # takes control
-(for step in $(seq 60); do "$hands" picture move $((300 + step * 5)) 900; sleep 0.05; done) &
+"$hands" picture sweep 600 900 8 &
 act "click $field" 'wait 2000' 'type " two"'
 wait $!
 check "taking control does" "$(read_field search-field)" "Jev one"

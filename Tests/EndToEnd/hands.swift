@@ -5,10 +5,11 @@
 // hands move X Y                 moves it there
 // hands move X Y hid             moves it there with IOHIDPostEvent, the other way Skydive offers
 // hands click X Y [COUNT]        clicks there
+// hands sweep X Y SECONDS        moves to and fro there, as fast as a real hand
 // hands type TEXT                types
 // hands press KEYCODE [cmd]      presses one key
 // hands window                   prints the position and size of the app's window, or nothing if it is not on screen
-// hands picture move|click X Y [COUNT]   the same, at the place in the app's window that shows this point of the desktop
+// hands picture move|click|sweep ...     the same, at the place in the app's window that shows this point of the desktop
 // hands note FILE                shows a text field at 300,300 and keeps its content in FILE
 import AppKit
 import IOKit.hidsystem
@@ -62,8 +63,20 @@ func appWindow() -> CGRect? {
 }
 
 func perform(_ action: [String], at place: (CGPoint) -> CGPoint) {
-    let point = place(CGPoint(x: Double(action[1])!, y: Double(action[2])!))
-    if action.last == "hid" { moveWithIOHID(point) } else if action[0] == "move" { mouse(.mouseMoved, point) } else { click(point, count: action.count > 3 ? Int(action[3])! : 1) }
+    let target = CGPoint(x: Double(action[1])!, y: Double(action[2])!)
+    switch action[0] {
+    case "move" where action.last == "hid": moveWithIOHID(place(target))
+    case "move": mouse(.mouseMoved, place(target))
+    case "click": click(place(target), count: action.count > 3 ? Int(action[3])! : 1)
+    case "sweep":
+        let end = Date(timeIntervalSinceNow: Double(action[3])!)
+        var step = 0.0
+        while Date() < end {
+            mouse(.mouseMoved, place(CGPoint(x: target.x + 150 * sin(step), y: target.y)))
+            step += 0.2
+        }
+    default: print("unknown"); exit(1)
+    }
 }
 
 final class Note: NSObject, NSTextFieldDelegate {
@@ -95,7 +108,7 @@ switch arguments[0] {
 case "where":
     let point = CGEvent(source: nil)!.location
     print(Int(point.x), Int(point.y))
-case "move", "click": perform(arguments) { $0 }
+case "move", "click", "sweep": perform(arguments) { $0 }
 case "type": for character in arguments[1] { press(0, text: String(character)) }
 case "press": press(CGKeyCode(arguments[1])!, arguments.count > 2 ? .maskCommand : [])
 case "window": if let frame = appWindow() { print(Int(frame.minX), Int(frame.minY), Int(frame.width), Int(frame.height)) }
