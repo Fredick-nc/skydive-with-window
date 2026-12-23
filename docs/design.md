@@ -123,6 +123,7 @@ Resources/Setup/      以管理员身份运行一次的脚本,以及它安装的
 |---|---|---|
 | 智能体移动、点击、打字时,你的指针不动;反过来也一样 | CI | `separation.sh` |
 | `CGEventPost` 和 `IOHIDPostEvent` 两种方式都隔离 | CI | `separation.sh` |
+| 智能体点击后,它的指针留在原地 | CI,连续点击 60 次。另在 macOS 26 上测量过:有 `PointerKeeper` 之前 300 次里约 14 次跑到左上角,之后 760 次里一次也没有 | `separation.sh` |
 | 窗口最小化时智能体照常工作 | CI | `separation.sh` |
 | 旁观时划过窗口不影响它,双击接管,切换 App 即交还 | CI | `separation.sh` |
 | App 退出或崩溃后,智能体的程序立刻暂停,回来后继续 | CI | `separation.sh` |
