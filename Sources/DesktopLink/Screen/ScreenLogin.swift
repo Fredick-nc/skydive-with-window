@@ -27,9 +27,9 @@ struct ScreenLogin {
     private static let ownSession: UInt8 = 2
 
     /// macOS answers at once or, now and then since version 26, never. Then a new connection helps.
-    private static let answerLimit = 20
-    /// Logging an account in for the first time takes minutes on a slow Mac.
-    private static let sessionLimit = 300
+    private static let answerLimit = 10
+    /// Starting a login session takes some seconds.
+    private static let sessionLimit = 60
 
     let account: String
     let password: String

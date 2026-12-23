@@ -8,8 +8,6 @@ final class DesktopScreen: NSView {
 
     private static let capsLock: UInt16 = 57
     private static let shortestTimeBetweenPictures = 1.0 / 30
-    /// Since macOS 26 the pointer in the picture stays where it was when the login session began.
-    private static let drawsPointer = if #available(macOS 26, *) { true } else { false }
 
     /// Gets the person's events, placed where they belong on the agent's desktop.
     var onInput: ((CGEvent) -> Void)?
@@ -18,7 +16,7 @@ final class DesktopScreen: NSView {
     private var isPictureDue = false
     /// Where the pointer on the agent's desktop is, once it has moved.
     private var pointer: CGPoint? { didSet { placePointerLayer() } }
-    private let pointerLayer = CALayer()
+    private let pointerLayer = AgentPointer.makeLayer()
     private var pressedKeys: Set<UInt16> = []
     private var usedModifiers: Set<UInt16> = []
     private var heldButtons: Set<CGMouseButton> = []
@@ -70,13 +68,8 @@ final class DesktopScreen: NSView {
         defer { CATransaction.commit() }
         CATransaction.setDisableActions(true)
         // In control the person's own pointer is the one over there.
-        pointerLayer.isHidden = !Self.drawsPointer || acceptsInput
-        guard let pointer, let desktop else { return pointerLayer.contents = nil }
-        let arrow = NSCursor.arrow
-        pointerLayer.contents = arrow.image.layerContents(forContentsScale: 2)
-        pointerLayer.bounds.size = arrow.image.size
-        pointerLayer.anchorPoint = CGPoint(x: arrow.hotSpot.x / arrow.image.size.width, y: 1 - arrow.hotSpot.y / arrow.image.size.height)
-        pointerLayer.position = Self.viewPoint(at: pointer, in: bounds, desktop: desktop.size)
+        pointerLayer.isHidden = pointer == nil || acceptsInput
+        if let pointer, let desktop { pointerLayer.position = Self.viewPoint(at: pointer, in: bounds, desktop: desktop.size) }
     }
 
     // MARK: Control
@@ -86,17 +79,11 @@ final class DesktopScreen: NSView {
         didSet {
             if !acceptsInput { releaseEverything() }
             placePointerLayer()
-            window?.invalidateCursorRects(for: self)
         }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { acceptsInput ? super.hitTest(point) : nil }
     override var acceptsFirstResponder: Bool { acceptsInput }
-
-    /// Where the desktop's own pointer is in the picture, the person's would be a second one.
-    override func resetCursorRects() {
-        if acceptsInput, !Self.drawsPointer { addCursorRect(bounds, cursor: NSCursor(image: NSImage(size: NSSize(width: 1, height: 1)), hotSpot: .zero)) }
-    }
 
     // MARK: Pointer
 
