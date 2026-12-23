@@ -5,10 +5,13 @@
 # usage: remove-desktop.sh <account>
 set -eu
 account=$1
+here=$(cd "$(dirname "$0")" && pwd)
 id=io.github.fredick-nc.skydive-window
 
 if user=$(id -u "$account" 2>/dev/null); then
   launchctl bootout "gui/$user" 2>/dev/null || true
+  # macOS keeps this by number, and the next account may get the same one.
+  while read -r service; do launchctl enable "user/$user/$service"; done <"$here/not-needed.txt"
   dseditgroup -o edit -d "$account" -t user com.apple.access_screensharing 2>/dev/null || true
   sysadminctl -deleteUser "$account" 2>&1
 fi

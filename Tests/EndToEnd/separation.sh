@@ -22,6 +22,8 @@ as_agent_in_background note "$hands" note "$note"
 sleep 3
 look_away
 
+check "no widgets and no Siri on that desktop" "$(pgrep -l -U "$agent_id" -x 'chronod|assistantd' || true)" ""
+
 echo "--- Side by side"
 me move 111 112
 agent move 700 710

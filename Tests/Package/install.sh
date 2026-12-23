@@ -13,7 +13,7 @@ check() { # check <what> <actual> <expected>
 }
 running() { for _ in $(seq 40); do pgrep -x SkydiveWindow && return; sleep 0.5; done; }
 
-npm install -g build/skydive-window.tgz
+npm install -g ./build/skydive-window.tgz # without "./" npm takes it for a repository on GitHub
 version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
 check "it knows its version" "$(skydive-window --version)" "$version"
 

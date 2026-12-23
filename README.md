@@ -40,20 +40,22 @@ Skydive Window 让它在同一台 Mac 的**另一个 macOS 账户**里工作,并
 
 - macOS 14 或更高,Intel 和 Apple 芯片都可以。Skydive 自己要求 macOS 26。
 - 你是这台 Mac 的管理员。
-- Command Line Tools,没有的话先运行 `xcode-select --install`。不需要 Xcode。
+- [Node.js](https://nodejs.org) 18 或更高,用来安装。
 - 约 1.3 GB 空闲内存给第二个桌面,在它上面打开的 App 另算。
 
-下载代码:
+安装:
 
 ```bash
-git clone https://github.com/Fredick-nc/skydive-with-window
+npm install -g https://github.com/Fredick-nc/skydive-with-window/releases/latest/download/skydive-window.tgz
 ```
 
-编译、安装到「应用程序」并打开:
+打开:
 
 ```bash
-cd skydive-with-window && make run
+skydive-window
 ```
+
+第一次运行时,它会把 App 放进「应用程序」文件夹。以后从那里打开也一样。安装包里是编译好的 App,不到 1 MB,没有别的依赖。
 
 窗口会带你走完剩下的步骤,每完成一步自动打勾:
 
@@ -71,9 +73,9 @@ cd skydive-with-window && make run
 
 以后只要打开 App,桌面就会接着上次的样子继续。
 
-**更新**:在代码目录里运行 `git pull && make run`。这个 App 没有 Apple 开发者签名,所以每次更新之后,macOS 会要你重新允许一次「辅助功能」(先从列表里删掉旧的那一项),并询问能否读取钥匙串里的密码。
+**更新**:把上面两条命令再运行一遍。这个 App 没有 Apple 开发者签名,所以每次更新之后,macOS 会要你重新允许一次「辅助功能」(先从列表里删掉旧的那一项),并询问能否读取钥匙串里的密码。
 
-**卸载**:先在菜单里选「删除桌面…」,再把 App 移到废纸篓。如果没有别的地方要用,在系统设置里关掉「屏幕共享」。
+**卸载**:先在菜单里选「删除桌面…」,再把 App 移到废纸篓,最后运行 `npm uninstall -g skydive-window`。如果没有别的地方要用,在系统设置里关掉「屏幕共享」。
 
 ## 实际效果
 
@@ -154,7 +156,7 @@ flowchart LR
 ## 常见问题
 
 **它是插件、连接器还是 MCP?**<br />
-都不是,它是一个独立的 macOS App。Skydive 没有开放插件接口,这个 App 也不改动 ChatGPT,只是给它换了一个工作的地方。
+都不是,它是一个独立的 macOS App,npm 只是安装它的方式。Skydive 没有开放插件接口,这个 App 也不改动 ChatGPT,只是给它换了一个工作的地方。
 
 **为什么不直接再开一个桌面空间,或者接一台虚拟显示器?**<br />
 它们和你的桌面共用同一个指针和键盘焦点,Skydive 一动,你还是会受影响。
@@ -199,6 +201,12 @@ flowchart LR
 
 ## 参与贡献
 
+从源码编译、安装并打开,需要 Command Line Tools(`xcode-select --install`):
+
+```bash
+make run
+```
+
 运行单元测试需要 Xcode:
 
 ```bash
@@ -206,6 +214,8 @@ make test
 ```
 
 端到端测试会创建账户、修改系统权限,只在 CI 里运行。改动输入或画面的代码后,请以 CI 的结果为准。
+
+发布新版本:修改 [Info.plist](Resources/Info.plist) 里的版本号并合并到 main,安装包会自动编译、在 Apple 芯片和 Intel 上试装,然后发布。
 
 <a href="https://github.com/Fredick-nc/skydive-with-window/graphs/contributors"><img src="https://contrib.rocks/image?repo=Fredick-nc/skydive-with-window" alt="贡献者" /></a>
 

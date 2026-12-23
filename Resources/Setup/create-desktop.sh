@@ -28,6 +28,10 @@ as_agent touch "$home/.skipbuddy"
 as_agent defaults -currentHost write com.apple.screensaver idleTime -int 0
 as_agent sysadminctl -screenLock off -password "$password" >/dev/null 2>&1 || true
 
+# --- Less work for this Mac: no widgets, no Siri and its suggestions, no search through photos, which are for people
+
+while read -r service; do launchctl disable "user/$(id -u "$account")/$service"; done <"$here/not-needed.txt"
+
 # --- The relay, which starts with the agent's login session
 
 install -d -m 755 "$support"

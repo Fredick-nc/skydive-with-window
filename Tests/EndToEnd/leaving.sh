@@ -18,11 +18,14 @@ check "and the app still runs" "$(pgrep -u "$(id -u)" -x SkydiveWindow >/dev/nul
 
 echo "--- Remove"
 osascript -e 'quit app "Skydive Window"'
-sudo /bin/sh "/Applications/Skydive Window.app/Contents/Resources/remove-desktop.sh" skydive-window
+app="/Applications/Skydive Window.app"
+sudo /bin/sh "$app/Contents/Resources/remove-desktop.sh" skydive-window
 check "the account is gone" "$(id -u skydive-window 2>/dev/null || echo gone)" gone
 check "with its files" "$(sudo ls /Users/skydive-window 2>/dev/null || echo gone)" gone
 check "and what was installed for it" "$(ls "/Library/Application Support/Skydive Window" "/Library/LaunchDaemons/io.github.fredick-nc.skydive-window.firewall.plist" 2>/dev/null || echo gone)" gone
 check "the firewall rules too" "$(sudo pfctl -a com.apple/skydive-window -s rules 2>/dev/null | wc -l | tr -d ' ')" 0
+switched_off="$(sudo plutil -p "/var/db/com.apple.xpc.launchd/disabled.$agent_id.plist" | grep -E '=> (1|true)' || true)"
+check "nothing stays switched off for the next account" "$(grep -cFf "$app/Contents/Resources/not-needed.txt" <<<"$switched_off" || true)" 0
 check "the shared folder stays" "$(ls -d "$shared")" "$shared"
 
 [ $failures = 0 ] || exit 1

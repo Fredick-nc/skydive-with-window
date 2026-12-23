@@ -1,0 +1,12 @@
+com.apple.chronod
+com.apple.mediaanalysisd
+com.apple.photoanalysisd
+com.apple.Siri.agent
+com.apple.assistantd
+com.apple.siriinferenced
+com.apple.siriknowledged
+com.apple.suggestd
+com.apple.duetexpertd
+com.apple.proactived
+com.apple.intelligenceplatformd
+com.apple.tipsd
