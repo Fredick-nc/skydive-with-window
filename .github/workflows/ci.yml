@@ -41,7 +41,7 @@ jobs:
   desktop:
     name: Prove that you and the agent do not disturb each other (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

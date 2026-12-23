@@ -11,7 +11,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
-cp -R Resources/zh-Hans.lproj Resources/Setup/ "$app/Contents/Resources/"
+cp -R Resources/AppIcon.icns Resources/zh-Hans.lproj Resources/Setup/ "$app/Contents/Resources/"
 
 # Ad hoc is enough to run locally. The Accessibility permission belongs to the signature, so it has to be given
 # again after every build.

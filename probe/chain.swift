@@ -23,7 +23,7 @@ case "guard":
     let r = withUnsafePointer(to: &s) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(sock, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
     print("connected", r)
     tap(.cghidEventTap, .defaultTap) { _, _, e, _ in
-        guard e.getIntegerValueField(.eventSourceUserID) == Int64(CommandLine.arguments[3])! else { if e.type == .keyDown { show("guard passes", e) }; return Unmanaged.passUnretained(e) }
+        guard e.getIntegerValueField(.eventSourceUserID) == Int64(CommandLine.arguments[3])! else { show("guard passes", e); return Unmanaged.passUnretained(e) }
         show("guard", e); let d = e.data! as Data; var n = UInt32(d.count).bigEndian
         var h = [e.getIntegerValueField(.eventSourceUserData), e.getIntegerValueField(.eventSourceUnixProcessID)]; write(sock, &h, 16); write(sock, &n, 4); d.withUnsafeBytes { _ = write(sock, $0.baseAddress!, d.count) }; return nil
     }
@@ -39,6 +39,7 @@ case "relay":
     run(a[2])
 case "listen":
     tap(.cgSessionEventTap, .listenOnly) { _, _, e, _ in show("heard", e); return Unmanaged.passUnretained(e) }; print("listening")
+    tap(.cghidEventTap, .listenOnly) { _, _, e, _ in show("heard at the hardware level", e); return Unmanaged.passUnretained(e) }
     NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown]) { e in print("monitor", e.type.rawValue, e.cgEvent.map { "pid=\($0.getIntegerValueField(.eventSourceUnixProcessID)) tag=\($0.getIntegerValueField(.eventSourceUserData))" } ?? "-") }
     NSApplication.shared.setActivationPolicy(.accessory); DispatchQueue.main.asyncAfter(deadline: .now() + Double(a[2])!) { exit(0) }; NSApp.run()
 case "act":
