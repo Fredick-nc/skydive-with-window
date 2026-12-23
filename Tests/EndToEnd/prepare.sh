@@ -51,4 +51,6 @@ done
 
 # In GitHub's image of macOS 26 the program that has the icons crashes at every start, and macOS starts it less and
 # less often. Until it does, everything that needs an icon hangs, dialogs for example. So it is started all the time.
-nohup bash -c "while sleep 5; do launchctl kickstart gui/$(id -u)/com.apple.iconservices.iconservicesagent; done" >/dev/null 2>&1 &
+# Now and then the request hangs too.
+icons="gui/$(id -u)/com.apple.iconservices.iconservicesagent"
+nohup bash -c "while true; do launchctl kickstart $icons & sleep 5; kill \$!; done" >/dev/null 2>&1 &
