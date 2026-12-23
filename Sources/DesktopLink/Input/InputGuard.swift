@@ -76,3 +76,13 @@ public final class InputGuard: @unchecked Sendable {
         return sysctl(&name, 4, &info, &size, nil, 0) == 0 && size > 0 ? info.kp_eproc.e_ucred.cr_uid : nil
     }
 }
+
+extension CGEvent {
+    /// Whether it says where the pointer is.
+    public var isFromMouse: Bool {
+        switch type {
+        case .keyDown, .keyUp, .flagsChanged: false
+        default: true
+        }
+    }
+}

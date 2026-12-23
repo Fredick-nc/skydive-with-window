@@ -24,7 +24,7 @@ final class DesktopSession: ObservableObject {
     /// The first login of a new account takes macOS a while.
     private static let startLimit = Duration.seconds(300)
     private static let mostHangUps = 5
-    private static let mostSilences = 5
+    private nonisolated static let mostSilences = 5
 
     @Published private(set) var phase = DesktopPhase.off
     @Published private(set) var screen: ScreenConnection?

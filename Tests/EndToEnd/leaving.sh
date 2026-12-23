@@ -6,6 +6,7 @@ set -euo pipefail
 source "$(dirname "$0")/helpers.sh"
 
 echo "--- Turn off"
+"$hands" icon # Dialogs have one, and GitHub's Macs with macOS 26 take minutes for the first.
 in_app() { osascript -e "tell application \"System Events\" to tell process \"Skydive Window\" to $1"; }
 in_app 'set frontmost to true'
 IFS=', ' read -r x y < <(in_app 'get position of menu bar item "Desktop" of menu bar 1')

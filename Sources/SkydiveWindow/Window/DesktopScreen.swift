@@ -168,14 +168,15 @@ final class DesktopScreen: NSView {
     // MARK: Passing on
 
     private func passOn(_ event: NSEvent) {
-        guard acceptsInput, let original = event.cgEvent else { return }
+        guard acceptsInput, let input = event.cgEvent?.copy() else { return }
         switch event.type {
         case .keyDown, .keyUp, .flagsChanged: break
         default:
             guard let desktop else { return }
             pointer = Self.desktopPoint(at: convert(event.locationInWindow, from: nil), in: bounds, desktop: desktop.size)
         }
-        if let event = original.forDesktop(at: pointer ?? .zero) { onInput?(event) }
+        input.location = pointer ?? .zero
+        onInput?(input)
     }
 
     /// Whatever is still held when control ends is let go over there. The agent would go on with it held down.

@@ -7,7 +7,6 @@ public final class InputRelay {
     private let path: String
     private let ownerID: uid_t
     private let programs = AgentPrograms()
-    private let input = SessionInput()
 
     /// Only takes events from programs of `ownerID`, the person whose Mac this is.
     public init(path: String, ownerID: uid_t) {
@@ -33,7 +32,8 @@ public final class InputRelay {
     private func serve(_ caller: LocalSocket) {
         while let message = try? InputMessage.receive(from: caller) {
             switch message {
-            case .event(let event): input.post(event)
+            // At this level an event stays in the login session of the program that posts it.
+            case .event(let event): event.renewed().post(tap: .cgSessionEventTap)
             case .logOut: programs.logOut()
             }
         }

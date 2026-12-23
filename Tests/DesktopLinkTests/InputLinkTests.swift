@@ -27,28 +27,6 @@ final class InputLinkTests: XCTestCase {
         guard case .logOut = try InputMessage.receive(from: receiver) else { return XCTFail("not the request to log out") }
     }
 
-    func testThePointerIsBroughtBackAheadOfAClick() {
-        let input = SessionInput()
-        let (corner, place) = (CGPoint(x: 10, y: 10), CGPoint(x: 400, y: 300))
-        func types(_ type: CGEventType, at isAt: CGPoint) -> [CGEventType] {
-            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: place, mouseButton: .left)!
-            event.setIntegerValueField(.eventSourceUserData, value: 4242)
-            let events = input.complete(event, pointerIsAt: isAt)
-            for event in events {
-                XCTAssertEqual(event.location, place)
-                XCTAssertEqual(event.getIntegerValueField(.eventSourceUserData), 4242, "without its mark an agent takes it for the person's")
-            }
-            return events.map(\.type)
-        }
-        XCTAssertEqual(types(.mouseMoved, at: corner), [.mouseMoved])
-        XCTAssertEqual(types(.leftMouseDown, at: corner), [.mouseMoved, .leftMouseDown])
-        XCTAssertEqual(types(.leftMouseUp, at: corner), [.leftMouseDragged, .leftMouseUp], "the button is still held")
-        XCTAssertEqual(types(.leftMouseDown, at: place), [.leftMouseDown])
-
-        let key = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
-        XCTAssertEqual(input.complete(key, pointerIsAt: corner).map(\.location).first, place)
-    }
-
     func testReadingEndsWhenTheOtherSideLeaves() throws {
         let (sender, receiver) = try connectedPair()
         sender.finishWriting()

@@ -8,18 +8,16 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: probe (${{ matrix.os }}-17-${{ matrix.what }})
+    name: probe (${{ matrix.os }}-18-film)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel]
-        what: [dialog.sh, pointer.sh, path.sh]
-        include: [{ os: macos-15-intel, what: path.sh }]
+        os: [macos-15-intel]
     steps:
       - uses: actions/checkout@v7
       - run: make install
-      - run: probe/${{ matrix.what }} 2>&1
+      - run: probe/demo.sh "/System/Library/Desktop Pictures/Sonoma.heic" "/System/Library/Desktop Pictures/Sequoia Sunrise.heic" 2>&1
         shell: bash
         continue-on-error: true

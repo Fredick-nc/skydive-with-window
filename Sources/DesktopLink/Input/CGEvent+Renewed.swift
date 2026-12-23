@@ -1,9 +1,12 @@
 import CoreGraphics
 
 extension CGEvent {
-    /// The same input for another desktop. It has to be a new event: this one says which window and which
-    /// program on the person's desktop it was meant for, and macOS would look for them over there.
-    func forDesktop(at location: CGPoint) -> CGEvent? {
+    /// The same input as a new event, for the login session of the program that asks.
+    ///
+    /// An event that comes from another session still says where it was meant for: the window, the program, the
+    /// session. Posted again as it is, macOS looks for those here and takes the pointer to be in the corner of
+    /// the screen afterwards.
+    func renewed() -> CGEvent {
         let event: CGEvent?
         let fields: [CGEventField]
         switch type {
@@ -15,23 +18,28 @@ extension CGEvent {
             fields = [.keyboardEventAutorepeat]
         case .scrollWheel:
             event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0)
+            event?.location = location
             fields = [
                 .scrollWheelEventIsContinuous, .scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2,
                 .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2,
                 .scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2,
                 .scrollWheelEventScrollPhase, .scrollWheelEventMomentumPhase,
             ]
-        default:
+        case .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp,
+             .rightMouseDragged, .otherMouseDown, .otherMouseUp, .otherMouseDragged:
             event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: location, mouseButton: .left)
             fields = [.mouseEventButtonNumber, .mouseEventClickState, .mouseEventDeltaX, .mouseEventDeltaY]
+        default:
+            return self
         }
-        for field in fields { event?.setIntegerValueField(field, value: getIntegerValueField(field)) }
-        event?.location = location
-        event?.flags = flags
+        guard let event else { return self }
+        // The mark by which agents know their own events goes along.
+        for field in fields + [.eventSourceUserData] { event.setIntegerValueField(field, value: getIntegerValueField(field)) }
+        event.flags = flags
         return event
     }
 
-    /// The characters the person's keyboard layout gives, whatever the layout over there.
+    /// The characters the sender's keyboard layout gives, whatever the layout here.
     private func copyText(from event: CGEvent) {
         guard event.type != .flagsChanged else { return }
         var text = [UniChar](repeating: 0, count: 16)
