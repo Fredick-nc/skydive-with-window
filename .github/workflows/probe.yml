@@ -3,7 +3,7 @@ on:
   push:
     branches: ['claude/**']
 concurrency:
-  group: probe6
+  group: probe7
   cancel-in-progress: true
 jobs:
   probe:

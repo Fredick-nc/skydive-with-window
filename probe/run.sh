@@ -30,15 +30,18 @@ echo "7 forward in the agent's session: $($A hid 720 730)"; echo "  $($C)"; echo
 B
 cat > /tmp/chain <<'B'
 C=/usr/local/bin/probe-chain; A="/tmp/as-agent $C"; U=$(id -u skydive)
-for keep in plain keep; do echo "== $keep"
-$A listen 14 > /tmp/heard.txt 2>&1 & 
-$A relay 14 $keep > /tmp/relay.txt 2>&1 & sleep 4
-$C guard 7 $U > /tmp/g.txt 2>&1 & sleep 1.5
-echo "user at $($C at)"; $A act; echo "user at $($C at)"; wait; cat /tmp/g.txt; cat /tmp/out/local.probe.* | grep -aE "heard|monitor|relay|not an" ; rm -f /tmp/out/local.probe.*
-done
-echo "== secure input at the console"
-$C guard 9 $U > /tmp/g.txt 2>&1 & $C secure 8 > /tmp/s.txt 2>&1 & sleep 2.5; $A act; wait; grep -a "type=1[012]" /tmp/g.txt; cat /tmp/s.txt
 echo "== iohid"; echo "user at $($C at)"; $A iohid 333 222; echo "user at $($C at)"; $C iohid 444 111
+echo "== secure input at the console"
+$C guard 9 $U > /tmp/g.txt 2>&1 & $C secure 8 > /tmp/s.txt 2>&1 & sleep 2.5; $A act; wait; grep -a "type=" /tmp/g.txt; cat /tmp/s.txt
+$A listen 12 > /tmp/heard.txt 2>&1 & 
+$A relay 12 keep > /tmp/relay.txt 2>&1 & sleep 3
+$C guard 6 $U > /tmp/g.txt 2>&1 & sleep 1.5
+$A act; wait; cat /tmp/out/local.probe.* | grep -aE "heard|monitor|relay|not an" | cut -c1-150
+echo "== logging out from inside"; cat > /tmp/out/bye.sh <<'X'
+#!/bin/sh
+/bin/launchctl bootout gui/$(id -u); echo "bootout $?"
+X
+chmod 755 /tmp/out/bye.sh; pgrep -u skydive | wc -l; ps -axo user,rss | awk '$1=="skydive"{s+=$2} END{print "rss MB", s/1024}'; $A at; /tmp/as-agent /tmp/out/bye.sh; sleep 5; echo "left: $(pgrep -u skydive | wc -l) $(pgrep -u skydive -lf Dock)"
 B
 cat > /tmp/client.py <<P
 import sys, time, subprocess; sys.path.insert(0, '$PWD')

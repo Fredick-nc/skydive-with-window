@@ -25,16 +25,16 @@ case "guard":
     tap(.cghidEventTap, .defaultTap) { _, _, e, _ in
         guard e.getIntegerValueField(.eventSourceUserID) == Int64(CommandLine.arguments[3])! else { if e.type == .keyDown { show("guard passes", e) }; return Unmanaged.passUnretained(e) }
         show("guard", e); let d = e.data! as Data; var n = UInt32(d.count).bigEndian
-        write(sock, &n, 4); d.withUnsafeBytes { _ = write(sock, $0.baseAddress!, d.count) }; return nil
+        var h = [e.getIntegerValueField(.eventSourceUserData), e.getIntegerValueField(.eventSourceUnixProcessID)]; write(sock, &h, 16); write(sock, &n, 4); d.withUnsafeBytes { _ = write(sock, $0.baseAddress!, d.count) }; return nil
     }
     run(a[2])
 case "relay":
     let l = socket(AF_INET, SOCK_STREAM, 0); var s = address(), one: Int32 = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, 4)
     _ = withUnsafePointer(to: &s) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(l, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }; listen(l, 1); print("relay listening")
     let keep = a[3] == "keep"
-    Thread { let c = accept(l, nil, nil); while let h = readN(c, 4), let d = readN(c, Int(h.reduce(0) { $0 << 8 | UInt32($1) })) {
+    Thread { let c = accept(l, nil, nil); while let w = readN(c, 16), let h = readN(c, 4), let d = readN(c, Int(h.reduce(0) { $0 << 8 | UInt32($1) })) {
         guard let e = CGEvent(withDataAllocator: nil, data: d as CFData) else { print("not an event"); continue }
-        if !keep { e.setSource(CGEventSource(stateID: .hidSystemState)) }
+        let v = w.withUnsafeBytes { Array($0.bindMemory(to: Int64.self)) }; e.setIntegerValueField(.eventSourceUserData, value: v[0]); if keep { e.setIntegerValueField(.eventSourceUnixProcessID, value: v[1]) }
         e.post(tap: .cgSessionEventTap) } }.start()
     run(a[2])
 case "listen":
