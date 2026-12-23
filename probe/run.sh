@@ -42,7 +42,7 @@ for i in range(20):
 sh('echo "Dock $r";'); time.sleep(6)
 A = '/tmp/as-agent /usr/local/bin/probe-pointer'
 v.watch(24, '$T/v1.png')
-v.s.close(); time.sleep(5); sh(f'echo "after closing: $({A}) $(pgrep -u skydive Dock)"'.replace('$(', '\$('))
+v.s.close(); time.sleep(5); sh(f'echo after closing; {A}; pgrep -u skydive Dock')
 v = VNC(5900, 'skydive', '$PW'); say('back'); sh(f'{A}; pgrep -u skydive Dock'); v.watch(12, '$T/v2.png')
 P
 lim 220 python3 -u /tmp/client.py; img $T/v1.png v1; img $T/v2.png v2
