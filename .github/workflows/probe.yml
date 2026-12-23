@@ -1,0 +1,25 @@
+name: Probe
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['probe/**']
+concurrency:
+  group: probe-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: probe (${{ matrix.os }}-21-${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26-intel, name: loop, run: probe/jump.sh loop }
+          - { os: macos-26-intel, name: quiet, run: probe/jump.sh quiet }
+    steps:
+      - uses: actions/checkout@v7
+      - run: make install
+      - run: ${{ matrix.run }} 2>&1
+        shell: bash
+        continue-on-error: true
