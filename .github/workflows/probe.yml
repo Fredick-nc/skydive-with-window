@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        how: [direct, port]
+        how: [client-tcc, client-notcc, firewall]
     steps:
       - uses: actions/checkout@v7
       - run: probe/run.sh ${{ matrix.how }}
