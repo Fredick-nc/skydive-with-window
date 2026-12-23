@@ -6,16 +6,12 @@ set -euo pipefail
 source "$(dirname "$0")/helpers.sh"
 
 echo "--- Turn off"
-osascript >/dev/null <<'S'
-tell application "System Events" to tell process "Skydive Window"
-  set frontmost to true
-  ignoring application responses
-    click menu item "Turn Off…" of menu 1 of menu bar item "Desktop" of menu bar 1
-  end ignoring
-  delay 2
-  click button "Turn Off" of window 1
-end tell
-S
+in_app() { osascript -e "tell application \"System Events\" to tell process \"Skydive Window\" to $1"; }
+in_app 'set frontmost to true'
+IFS=', ' read -r x y < <(in_app 'get position of menu bar item "Desktop" of menu bar 1')
+me click $((x + 10)) $((y + 10)); sleep 1
+me type "Turn"; me press 36; sleep 2 # chooses "Turn Off…"
+in_app 'click button "Turn Off" of window 1' >/dev/null
 for _ in $(seq 30); do pgrep -u "$agent_id" -x Dock >/dev/null || break; sleep 1; done
 check "the agent is logged out" "$(pgrep -u "$agent_id" -x Dock || echo out)" out
 check "and the app still runs" "$(pgrep -u "$(id -u)" -x SkydiveWindow >/dev/null && echo yes)" yes
