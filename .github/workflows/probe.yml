@@ -4,13 +4,16 @@ on:
     branches: ['claude/**']
 jobs:
   probe:
-    runs-on: macos-26-intel
-    timeout-minutes: 12
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        how: [client-tcc, client-notcc, firewall]
+        os: [macos-26-intel, macos-15-intel, macos-26, macos-15]
     steps:
       - uses: actions/checkout@v7
-      - run: probe/run.sh ${{ matrix.how }}
+      - uses: actions/github-script@v8
+        with:
+          script: for (const k of ['ACTIONS_RUNTIME_TOKEN', 'ACTIONS_RESULTS_URL']) core.exportVariable(k, process.env[k])
+      - run: probe/setup.sh ${{ matrix.os }}
         continue-on-error: true
