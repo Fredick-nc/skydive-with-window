@@ -2,19 +2,21 @@
 # Temporary: can one Mac give an agent its own desktop through a second account?
 cd "$(dirname "$0")"; PW=probe-1234; T=$RUNNER_TEMP
 img() { [ -s "$1" ] && sips -s format jpeg -s formatOptions 45 -Z 1100 "$1" --out "$1.jpg" >/dev/null 2>&1 && echo "IMG $2 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-sw_vers; csrutil status; plutil -p /System/Library/LaunchDaemons/com.apple.screensharing.plist
+sw_vers
 sudo sysadminctl -addUser skydive -fullName Skydive -password $PW 2>&1 | tail -3
 sudo createhomedir -c -u skydive 2>&1 | tail -1; sudo -u skydive touch /Users/skydive/.skipbuddy; id skydive
 swiftc -O pointer.swift -o /tmp/pointer && chmod 755 /tmp/pointer; python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1
 P=/Library/LaunchDaemons/local.skydive.desktop.plist
+sys() { sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist; }
+group() { sudo dseditgroup -o create -q com.apple.access_screensharing; sudo dseditgroup -o edit -a skydive -t user com.apple.access_screensharing; }
+own() { sudo cp /System/Library/LaunchDaemons/com.apple.screensharing.plist $P; sudo plutil -replace Label -string local.skydive.desktop $P; sudo plutil -remove Disabled $P
+  sudo plutil -replace Sockets -json "$1" $P; sudo launchctl bootstrap system $P; }
+PORT=5901
 case "$1" in
-  system) PORT=5900; sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist ;;
-  own|both) PORT=5901
-    sudo cp /System/Library/LaunchDaemons/com.apple.screensharing.plist $P
-    sudo plutil -replace Label -string local.skydive.desktop $P; sudo plutil -remove Disabled $P
-    [ "$1" = both ] && { sudo plutil -remove MachServices $P; sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist; }
-    sudo plutil -replace Sockets -json '{"Listener":{"SockNodeName":"127.0.0.1","SockServiceName":"5901"}}' $P
-    sudo launchctl bootstrap system $P ;;
+  group) PORT=5900; group; sys ;;
+  privs) PORT=5900; sudo dscl . create /Users/skydive naprivs -1073741569; sys ;;
+  localhost) group; own '{"Listener":{"SockNodeName":"localhost","SockServiceName":"5901"}}' ;;
+  port) group; own '{"Listener":{"SockServiceName":"5901"}}' ;;
 esac
 echo "bootstrap $?"; sleep 2; netstat -an | grep -E '\.590[01] '
 echo "console: $(/tmp/pointer)"
@@ -29,6 +31,5 @@ except Exception as e: print('vnc failed',repr(e))
 P1
 for f in a b c d; do img "$T/$f.png" $f; done
 screencapture -x "$T/console.png"; img "$T/console.png" console
-log show --last 3m --predicate 'process == "screensharingd"' --style compact 2>/dev/null | grep -vE 'cfprefsd|MDSStatic|CFPrefs|CSSM|storagemgr|SecKey|Retrieve User' | head -${LINES_MAX:-45} | cut -c1-260
-ls -t /Library/Logs/DiagnosticReports 2>/dev/null | head -5
+log show --last 3m --predicate 'process == "screensharingd"' --style compact 2>/dev/null | grep -viE 'securityd|cfprefs|CoreAnalytics|sqlite|private key|SecKey|SecTrust|xpc:connection|A  screensharingd' | sed -E 's/^[^ ]+ ([^ ]+) [A-Za-z]+ +screensharingd/\1 /' | head -40 | cut -c1-230
 true
