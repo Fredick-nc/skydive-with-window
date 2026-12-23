@@ -14,9 +14,7 @@ own() { sudo cp /System/Library/LaunchDaemons/com.apple.screensharing.plist $P; 
 PORT=5900; W=$1; group
 tcc() { for x in kTCCServicePostEvent kTCCServiceScreenCapture kTCCServiceAccessibility; do sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('$x','com.apple.screensharing.agent',0,2,4,1,'UNUSED',0)"; done; }
 case $W in
-  names) B=/System/Library/CoreServices/RemoteManagement/screensharingd.bundle/Contents/MacOS/screensharingd; strings $B | grep -iE 'service is active|listen|loopback|localhost|127\.0|5900|\.plist|isenabled|com\.apple\.(screensharing|RemoteDesktop|RemoteManagement)|session ?select|virtual ?display' | sort -u | head -90 | cut -c1-200
-    A=$(find /System/Applications /System/Library/CoreServices -maxdepth 4 -name 'Screen Sharing.app' | head -1); echo "== $A"; plutil -p "$A/Contents/Info.plist" | grep -iE 'url|scheme|vnc|script|sdef' | head; ls "$A/Contents/Resources" | grep -iE 'sdef|intent'; strings "$A/Contents/MacOS/Screen Sharing" | grep -iE 'session|virtual|observe|control ?mode|localhost|loopback|own ?screen|defaults|console' | sort -u | head -120 | cut -c1-160; exit 0 ;;
-  label) own '{"Listener":{"SockNodeName":"127.0.0.1","SockServiceName":"5900"}}' x; sudo launchctl bootout system/local.skydive.desktop; sudo plutil -replace Label -string com.apple.screensharing $P; sudo launchctl enable system/com.apple.screensharing; tcc; sudo launchctl bootstrap system $P; echo "same label $?"; sudo launchctl disable system/com.apple.screensharing ;;
+  direct|port) [ $W = port ] && PORT=5901; own "{\"Listener\":{\"SockNodeName\":\"127.0.0.1\",\"SockServiceName\":\"$PORT\"}}" 2>/dev/null; sudo launchctl bootout system/local.skydive.desktop; sudo plutil -replace Label -string com.apple.screensharing $P; sudo launchctl enable system/com.apple.screensharing; tcc; sudo launchctl bootstrap system $P; echo "same label $?"; sudo launchctl disable system/com.apple.screensharing ;;
   notcc) sys ;;
   *) tcc; sys ;;
 esac
@@ -29,9 +27,16 @@ both() { U=$(id -u skydive); echo "agent:   $(sudo launchctl asuser $U sudo -u s
 both
 B
 if [ "$1" != client ]; then
-  python3 relay.py & sleep 1; open "vnc://skydive:$PW@127.0.0.1:5901"; sleep 14; shot() { screencapture -x "$T/$1.png"; img "$T/$1.png" $1; }
-  shot v1; /tmp/pointer 829 379 click; sleep 1; /tmp/pointer 1114 419 click; for i in 2 3 4 5; do sleep 11; shot v$i; done; bash /tmp/both
-  sudo launchctl asuser $(id -u skydive) sudo -u skydive screencapture -x /tmp/in.png; img /tmp/in.png inside; shot v6
+  shot() { screencapture -x "$T/$1.png"; img "$T/$1.png" $1; }
+  ui() { osascript -e "tell application \"System Events\" to tell process \"Screen Sharing\" to $1" 2>&1; }
+  inside() { sudo launchctl asuser $(id -u skydive) sudo -u skydive "$@"; }
+  open "vnc://skydive:$PW@127.0.0.1:$PORT"
+  for i in $(seq 1 60); do sleep 1; ui 'get name of buttons of window 1' | grep -q Connect && break; done; echo "asked after ${i}s"; ui 'get entire contents of window 1' | tr ',' '\n' | head -20; shot v1
+  ui 'click radio button 2 of radio group 1 of window 1'; sleep 1; shot v2; ui 'click button "Connect" of window 1'
+  for i in $(seq 1 60); do sleep 1; pgrep -u skydive Dock >/dev/null && break; done; echo "desktop after ${i}s"; shot v3; sleep 15; shot v4; ui 'get {name, position, size} of windows'
+  bash /tmp/both; inside screencapture -x /tmp/in1.png; img /tmp/in1.png in1
+  ui 'set value of attribute "AXMinimized" of window 1 to true'; sleep 2; shot v5; echo "minimised: $(inside /tmp/pointer 300 310) / $(/tmp/pointer)"; inside open -a TextEdit; sleep 4; inside screencapture -x /tmp/in2.png; img /tmp/in2.png in2
+  osascript -e 'quit app "Screen Sharing"'; sleep 4; echo "viewer closed: $(inside /tmp/pointer 400 410) / $(/tmp/pointer)"; inside screencapture -x /tmp/in3.png; img /tmp/in3.png in3; shot v6; pgrep -lu skydive | wc -l
 else
 python3 - <<P1
 import sys,time; sys.path.insert(0,'.')
