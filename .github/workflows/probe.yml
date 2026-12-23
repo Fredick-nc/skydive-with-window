@@ -2,18 +2,18 @@ name: Probe
 on:
   push:
     branches: ['claude/**']
+concurrency:
+  group: probe2
+  cancel-in-progress: true
 jobs:
   probe:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 7
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel, macos-26, macos-15]
+        os: [macos-26-intel, macos-15-intel]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/github-script@v8
-        with:
-          script: for (const k of ['ACTIONS_RUNTIME_TOKEN', 'ACTIONS_RESULTS_URL']) core.exportVariable(k, process.env[k])
-      - run: probe/setup.sh ${{ matrix.os }}
+      - run: probe/run.sh
         continue-on-error: true

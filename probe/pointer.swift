@@ -1,12 +1,10 @@
 import AppKit
-// pointer            -> where it is, and what kind of session this is
-// pointer X Y        -> move it there the way agents do, then report
+// pointer [hid|session X Y] -> where this session's pointer is, before and after posting a move
 let s = (CGSessionCopyCurrentDictionary() as? [String: Any]) ?? [:]
-func at() -> CGPoint { CGEvent(source: nil)!.location }
-let before = at()
-if CommandLine.arguments.count > 2, let x = Double(CommandLine.arguments[1]), let y = Double(CommandLine.arguments[2]) {
-    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)?.post(tap: .cghidEventTap)
-    usleep(400_000)
-    if CommandLine.arguments.last == "click" { for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(120_000) } }
+func at() -> String { let p = CGEvent(source: nil)!.location; return "\(Int(p.x)),\(Int(p.y))" }
+let before = at(), a = CommandLine.arguments
+if a.count > 3 {
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: Double(a[2])!, y: Double(a[3])!), mouseButton: .left)?.post(tap: a[1] == "hid" ? .cghidEventTap : .cgSessionEventTap)
+    usleep(500_000)
 }
-print("user=\(NSUserName()) onConsole=\(s["kCGSSessionOnConsoleKey"] ?? "-") canPost=\(CGPreflightPostEventAccess()) canCapture=\(CGPreflightScreenCaptureAccess()) screens=\(NSScreen.screens.map(\.frame)) before=\(before) after=\(at())")
+print("\(NSUserName()) console=\(s["kCGSSessionOnConsoleKey"] ?? "-") loggedIn=\(s["kCGSessionLoginDoneKey"] ?? "-") post=\(CGPreflightPostEventAccess()) \(a.dropFirst().joined(separator: " ")) [\(before) -> \(at())]")
