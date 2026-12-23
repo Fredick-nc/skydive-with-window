@@ -113,7 +113,7 @@ Resources/Guest/      在客体桌面里运行的准备脚本
 
 ### 已经验证
 
-每次推送都由 CI 在 GitHub 的 Mac 上重新检查:
+PR 的每次更新和 main 的每次推送,都由 CI 在 GitHub 的 Mac 上重新检查:
 
 | 结论 | 怎么验证的 |
 |---|---|
