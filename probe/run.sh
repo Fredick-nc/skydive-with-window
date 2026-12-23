@@ -30,18 +30,12 @@ echo "7 forward in the agent's session: $($A hid 720 730)"; echo "  $($C)"; echo
 B
 cat > /tmp/chain <<'B'
 C=/usr/local/bin/probe-chain; A="/tmp/as-agent $C"; U=$(id -u skydive)
-echo "== iohid"; echo "user at $($C at)"; $A iohid 333 222; echo "user at $($C at)"; $C iohid 444 111
-echo "== secure input at the console"
-$C guard 9 $U > /tmp/g.txt 2>&1 & $C secure 8 > /tmp/s.txt 2>&1 & sleep 2.5; $A act; wait; grep -a "type=" /tmp/g.txt; cat /tmp/s.txt
-$A listen 12 > /tmp/heard.txt 2>&1 & 
-$A relay 12 keep > /tmp/relay.txt 2>&1 & sleep 3
-$C guard 6 $U > /tmp/g.txt 2>&1 & sleep 1.5
-$A act; wait; cat /tmp/out/local.probe.* | grep -aE "heard|monitor|relay|not an" | cut -c1-150
-echo "== logging out from inside"; cat > /tmp/out/bye.sh <<'X'
-#!/bin/sh
-/bin/launchctl bootout gui/$(id -u); echo "bootout $?"
-X
-chmod 755 /tmp/out/bye.sh; pgrep -u skydive | wc -l; ps -axo user,rss | awk '$1=="skydive"{s+=$2} END{print "rss MB", s/1024}'; $A at; /tmp/as-agent /tmp/out/bye.sh; sleep 5; echo "left: $(pgrep -u skydive | wc -l) $(pgrep -u skydive -lf Dock)"
+echo "== iohid with the guard"; $C guard 7 $U > /tmp/g.txt 2>&1 & sleep 1.5; echo "user at $($C at)"; $A iohid 333 222; echo "user at $($C at)"; wait; cat /tmp/g.txt
+echo "== secure input at the console, guard alive"
+$A listen 13 > /tmp/heard.txt 2>&1 & 
+$A relay 13 keep > /tmp/relay.txt 2>&1 & sleep 3
+$C guard 8 $U > /tmp/g.txt 2>&1 & $C secure 7 > /tmp/s.txt 2>&1 & sleep 2; $A act; wait; grep -a "type=" /tmp/g.txt; cat /tmp/s.txt
+echo "== memory"; top -l 1 -U skydive -stats pid,mem,command -n 400 | awk '$1 ~ /^[0-9]+$/ {v=$2; u=substr(v,length(v)); n=v+0; if(u=="K")n/=1024; if(u=="G")n*=1024; s+=n; c++} END{print c, "programs", s, "MB footprint"}'; vm_stat | head -8
 B
 cat > /tmp/client.py <<P
 import sys, time, subprocess; sys.path.insert(0, '$PWD')
@@ -55,6 +49,7 @@ for i in range(20):
     time.sleep(4); r = subprocess.run('pgrep -u skydive Dock', shell=True, capture_output=True, text=True).stdout.split()
     if r: break
 sh('echo "Dock $r";'); time.sleep(6)
+p = subprocess.Popen(['/tmp/as-agent', '/usr/local/bin/probe-chain', 'listen', '7'], stdout=subprocess.PIPE, text=True); time.sleep(3); v.point(610, 611); v.point(620, 621); v.click(620, 621); v.key(0x61); say('typed through screen sharing', p.communicate()[0])
 sh('bash /tmp/chain', 150)
 P
 lim 260 python3 -u /tmp/client.py

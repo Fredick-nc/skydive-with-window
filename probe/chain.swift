@@ -3,7 +3,7 @@ import Carbon
 import IOKit.hidsystem
 // chain guard S UID | relay S keep|plain | listen S | act | secure S | iohid X Y
 let a = CommandLine.arguments, port: UInt16 = 47123
-setvbuf(stdout, nil, _IONBF, 0)
+setvbuf(stdout, nil, _IONBF, 0); signal(SIGPIPE, SIG_IGN)
 func text(_ e: CGEvent) -> String { var n = 0; var c = [UniChar](repeating: 0, count: 8); e.keyboardGetUnicodeString(maxStringLength: 8, actualStringLength: &n, unicodeString: &c); return String(utf16CodeUnits: c, count: n) }
 func show(_ who: String, _ e: CGEvent) {
     let k = e.type == .keyDown || e.type == .keyUp

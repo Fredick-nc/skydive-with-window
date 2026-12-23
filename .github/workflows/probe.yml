@@ -4,7 +4,7 @@ on:
     branches: ['claude/**']
     paths: ['probe/**']
 concurrency:
-  group: probe7
+  group: probe8
   cancel-in-progress: true
 jobs:
   probe:
