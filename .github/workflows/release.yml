@@ -1,7 +1,7 @@
 name: Release
 
 # A new version number on main is released: the package, ready to install with npm. Before that it is tried on a Mac
-# with Apple silicon, which most people have. When GitHub has none free, "Re-run failed jobs" goes on from there.
+# with Apple silicon, which most people have. When GitHub has none free, retry.yml gets in line again.
 on:
   push:
     branches: [main]
