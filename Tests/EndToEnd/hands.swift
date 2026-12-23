@@ -11,7 +11,6 @@
 // hands window                   prints the position and size of the app's window, or nothing if it is not on screen
 // hands picture move|click|sweep ...     the same, at the place in the app's window that shows this point of the desktop
 // hands note FILE                shows a text field at 300,300 and keeps its content in FILE
-// hands icon                     waits until macOS can show icons
 import AppKit
 import IOKit.hidsystem
 
@@ -121,6 +120,5 @@ case "picture":
         CGPoint(x: frame.minX + margin + $0.x * scale, y: frame.maxY - margin - (desktop.height - $0.y) * scale)
     }
 case "note": showNote(arguments[1])
-case "icon": _ = NSWorkspace.shared.icon(forFile: "/")
 default: print("unknown"); exit(1)
 }

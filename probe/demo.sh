@@ -23,6 +23,6 @@ screencapture -x $T/both.png; show $T/both.png both 90
 film() { screencapture -v -C -V $2 $T/$1.mov & film=$!; sleep 2.5; }
 send() { base64 -i $T/$1.mov | fold -w 60000 | sed "s/^/MOV $1 /"; }
 film side 22; as_agent_in_background act "$shared/stage" act plan; /tmp/stage act mine; wait $film
-(sleep 6.2; screencapture -x $T/control.png) & film control 17; /tmp/stage act control; wait $film
+(sleep 6.2; screencapture -x $T/control.png) & film control 30; /tmp/stage act control; wait $film
 show $T/control.png control 90; send side; send control
 true

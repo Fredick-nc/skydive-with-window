@@ -8,14 +8,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: probe (${{ matrix.os }}-20-${{ matrix.name }})
+    name: probe (${{ matrix.os }}-21-${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26-intel, name: icon, run: probe/icon.sh }
+          - { os: macos-15-intel, name: film, run: 'make install; probe/demo.sh "/System/Library/Desktop Pictures/Sonoma.heic" "/System/Library/Desktop Pictures/Sequoia Sunrise.heic"' }
     steps:
       - uses: actions/checkout@v7
       - run: ${{ matrix.run }} 2>&1
