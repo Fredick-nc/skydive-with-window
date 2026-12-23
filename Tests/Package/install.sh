@@ -1,0 +1,38 @@
+#!/bin/bash
+# What someone gets who installs the package: an app for both kinds of Mac that macOS opens, and that updates itself.
+#
+# usage: install.sh    (after "make npm", on a Mac without the app)
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+app="/Applications/Skydive Window.app"
+program="$app/Contents/MacOS/SkydiveWindow"
+failures=0
+check() { # check <what> <actual> <expected>
+  if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1: [$2] instead of [$3]"; failures=$((failures + 1)); fi
+}
+running() { for _ in $(seq 40); do pgrep -x SkydiveWindow && return; sleep 0.5; done; }
+
+npm install -g build/skydive-window.tgz
+version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+check "it knows its version" "$(skydive-window --version)" "$version"
+
+skydive-window
+first="$(running)"
+check "it installs and opens the app" "$([ -n "$first" ] && echo yes)" yes
+check "for both kinds of Mac" "$(lipo -archs "$program" | xargs -n1 | sort | xargs)" "arm64 x86_64"
+check "with its signature intact" "$(codesign --verify --strict "$app" 2>&1)" ""
+check "and nothing for macOS to warn about" "$(xattr -r "$app" | grep -c quarantine || true)" 0
+plutil -lint "$app/Contents/Info.plist" "$app"/Contents/Resources/*.plist "$app"/Contents/Resources/zh-Hans.lproj/*.strings
+for script in create-desktop remove-desktop; do sh -n "$app/Contents/Resources/$script.sh"; done
+
+skydive-window
+check "the second time it only opens it" "$(running)" "$first"
+
+echo "an older version" >>"$program"
+skydive-window
+check "another version is replaced" "$(codesign --verify --strict "$app" 2>&1)" ""
+check "and started anew" "$([ "$(running)" != "$first" ] && echo yes)" yes
+
+osascript -e 'quit app "Skydive Window"'
+[ $failures = 0 ] || exit 1

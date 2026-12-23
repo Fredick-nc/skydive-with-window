@@ -1,0 +1,12 @@
+{
+  "name": "skydive-window",
+  "description": "Gives Skydive a macOS desktop of its own, in a window, so that it leaves your mouse alone.",
+  "keywords": ["skydive", "chatgpt", "computer-use", "agent", "macos"],
+  "homepage": "https://github.com/Fredick-nc/skydive-with-window",
+  "repository": { "type": "git", "url": "git+https://github.com/Fredick-nc/skydive-with-window.git" },
+  "license": "MIT",
+  "bin": { "skydive-window": "skydive-window.js" },
+  "files": ["Skydive Window.app"],
+  "os": ["darwin"],
+  "engines": { "node": ">=18" }
+}

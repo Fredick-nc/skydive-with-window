@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**'] # TEMPORARY
+    paths-ignore: ['docs/**', '**.md']
   pull_request:
+    paths-ignore: ['docs/**', '**.md']
   workflow_dispatch:
 
 permissions:
@@ -11,32 +13,23 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Everything runs on Intel Macs: GitHub often has no free one with Apple silicon and then cancels the job.
 jobs:
-  app:
-    name: Test and build the app
-    runs-on: macos-26
+  package:
+    name: Test, pack and install with npm
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7 # needs 6.0.3 or later: this repository uses SHA-256 object ids
-      - name: Test
-        run: swift test
-      - name: Build
-        run: make app
-      - name: Check the bundle
-        run: |
-          app="build/Skydive Window.app"
-          plutil -lint "$app/Contents/Info.plist" "$app"/Contents/Resources/*.plist "$app"/Contents/Resources/zh-Hans.lproj/*.strings
-          codesign --verify --strict "$app"
-          sh -n "$app/Contents/Resources/create-desktop.sh"
-          sh -n "$app/Contents/Resources/remove-desktop.sh"
-      - name: Package
-        run: ditto -c -k --keepParent "build/Skydive Window.app" SkydiveWindow.zip
+      - run: swift test
+      - run: make npm
+      - run: Tests/Package/install.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: SkydiveWindow
-          path: SkydiveWindow.zip
+          name: skydive-window
+          path: build/skydive-window.tgz
 
   desktop:
     name: Prove that you and the agent do not disturb each other (${{ matrix.os }})

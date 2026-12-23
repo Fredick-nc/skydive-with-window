@@ -71,8 +71,14 @@ osascript -e 'quit app "Skydive Window"'
 sleep 1
 check "without the app the agent's programs are stopped" "$(state_of note)" T
 check_note "but not closed" "你好 Skydive works on!"
+relay() { pgrep -U "$agent_id" -x SkydiveWindow; }
+before="$(relay)"
+ditto "/Applications/Skydive Window.app" "$TMPDIR/update.app"
+rm -rf "/Applications/Skydive Window.app"
+mv "$TMPDIR/update.app" "/Applications/Skydive Window.app"
 open "/Applications/Skydive Window.app"
 await_desktop
+check "an update takes effect on both desktops" "$([ "$(relay)" != "$before" ] && echo yes)" yes
 check "they go on when it is back" "$(state_of note | tr R S)" S
 pkill -9 -U "$(id -u)" -x SkydiveWindow
 sleep 1

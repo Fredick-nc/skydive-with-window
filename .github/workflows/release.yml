@@ -1,0 +1,61 @@
+name: Release
+
+# A new version number on main is released: the package, ready to install with npm. Before that it is tried on a Mac
+# with Apple silicon, which most people have. When GitHub has none free, "Re-run failed jobs" goes on from there.
+on:
+  push:
+    branches: [main, 'claude/**'] # TEMPORARY
+    paths: [Resources/Info.plist]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: Pack
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make npm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: skydive-window
+          path: build/skydive-window.tgz
+
+  apple-silicon:
+    name: Try it on Apple silicon
+    needs: pack
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+      - uses: actions/download-artifact@v8
+        with:
+          name: skydive-window
+          path: build
+      - run: Tests/Package/install.sh
+
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main'
+    needs: apple-silicon
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: skydive-window
+          path: build
+      - name: Release
+        run: |
+          version="v$(tar xzOf build/skydive-window.tgz package/package.json | jq -r .version)"
+          if gh release view "$version" >/dev/null 2>&1; then echo "$version is out already"; exit 0; fi
+          gh release create "$version" build/skydive-window.tgz --target "$GITHUB_SHA" --title "Skydive Window $version" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

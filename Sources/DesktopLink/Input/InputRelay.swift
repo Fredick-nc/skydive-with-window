@@ -7,6 +7,7 @@ public final class InputRelay {
     private let path: String
     private let ownerID: uid_t
     private let programs = AgentPrograms()
+    private let file = InputRelay.programFile
 
     /// Only takes events from programs of `ownerID`, the person whose Mac this is.
     public init(path: String, ownerID: uid_t) {
@@ -19,7 +20,10 @@ public final class InputRelay {
         while true {
             // Without the app nobody keeps the agent's events away from the person, so the agent has to wait.
             programs.stop()
-            guard hasNews(listener, within: 1000) else { continue }
+            let isCalled = hasNews(listener, within: 1000)
+            // An update has put a new program in the place of this one. launchd starts it as soon as this one ends.
+            if let current = Self.programFile, current != file { exit(0) }
+            guard isCalled else { continue }
             let caller = LocalSocket(descriptor: accept(listener, nil, nil))
             guard caller.peerUserID == ownerID else { continue }
             programs.goOn()
@@ -27,6 +31,12 @@ public final class InputRelay {
             // Stopped before the connection closes: that tells the app that it is safe to leave.
             programs.stop()
         }
+    }
+
+    /// The number of the file that is in this program's place now, nil while there is none.
+    private static var programFile: ino_t? {
+        var info = stat()
+        return Bundle.main.executablePath.flatMap { stat($0, &info) == 0 ? info.st_ino : nil }
     }
 
     private func serve(_ caller: LocalSocket) {
