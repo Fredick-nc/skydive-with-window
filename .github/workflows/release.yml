@@ -5,7 +5,7 @@ name: Release
 on:
   push:
     branches: [main, 'claude/**'] # TEMPORARY
-    paths: [Resources/Info.plist]
+    paths: [Resources/Info.plist, Tests/Package/**, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:
