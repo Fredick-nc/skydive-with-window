@@ -21,8 +21,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu.makeMenu()
         window.show()
         explainFirstSteps()
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self, selector: #selector(leaveScreen), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(returnToScreen), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         Task { await session.powerOn() }
     }
+
+    @objc private func leaveScreen() { Task { await session.stepAside() } }
+    @objc private func returnToScreen() { Task { await session.comeBack() } }
 
     /// Once, when the new desktop is there for the first time: it is empty, and Skydive is not signed in yet.
     private func explainFirstSteps() {

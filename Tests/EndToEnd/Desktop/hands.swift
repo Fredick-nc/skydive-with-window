@@ -3,6 +3,7 @@
 //
 // hands where                    prints the pointer's position
 // hands move X Y                 moves it there
+// hands move X Y hid             moves it there with IOHIDPostEvent, the other way Skydive offers
 // hands click X Y [COUNT]        clicks there
 // hands type TEXT                types
 // hands press KEYCODE [cmd]      presses one key
@@ -10,6 +11,7 @@
 // hands picture move|click X Y [COUNT]   the same, at the place in the app's window that shows this point of the desktop
 // hands note FILE                shows a text field at 300,300 and keeps its content in FILE
 import AppKit
+import IOKit.hidsystem
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let desktop = CGSize(width: 1920, height: 1080)
@@ -23,6 +25,17 @@ func mouse(_ type: CGEventType, _ point: CGPoint, clicks: Int = 0) {
     let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
     if clicks > 0 { event?.setIntegerValueField(.mouseEventClickState, value: Int64(clicks)) }
     post(event)
+}
+
+func moveWithIOHID(_ point: CGPoint) {
+    var system = io_connect_t()
+    let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
+    IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &system)
+    var data = NXEventData()
+    IOHIDPostEvent(
+        system, UInt32(NX_MOUSEMOVED), IOGPoint(x: Int16(point.x), y: Int16(point.y)), &data, UInt32(kNXEventDataVersion), 0,
+        IOOptionBits(kIOHIDSetCursorPosition))
+    usleep(30_000)
 }
 
 func click(_ point: CGPoint, count: Int) {
@@ -50,7 +63,7 @@ func appWindow() -> CGRect? {
 
 func perform(_ action: [String], at place: (CGPoint) -> CGPoint) {
     let point = place(CGPoint(x: Double(action[1])!, y: Double(action[2])!))
-    if action[0] == "move" { mouse(.mouseMoved, point) } else { click(point, count: action.count > 3 ? Int(action[3])! : 1) }
+    if action.last == "hid" { moveWithIOHID(point) } else if action[0] == "move" { mouse(.mouseMoved, point) } else { click(point, count: action.count > 3 ? Int(action[3])! : 1) }
 }
 
 final class Note: NSObject, NSTextFieldDelegate {

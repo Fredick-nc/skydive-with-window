@@ -5,7 +5,7 @@ import Foundation
 ///
 /// An event that a program posts at the hardware level always goes to the login session on the Mac's own
 /// screen, even if the program runs in a different one. So the agent, on its desktop, would move the person's
-/// pointer. Such events carry the account they come from. The guard takes them out before they have any effect
+/// pointer. Such events tell which account or program they come from. The guard takes them out before they have any effect
 /// and passes them on, to be posted again where they belong.
 public final class InputGuard: @unchecked Sendable {
     private let userID: uid_t
@@ -42,7 +42,7 @@ public final class InputGuard: @unchecked Sendable {
         return true
     }
 
-    /// False once macOS has taken the permission back.
+    /// False once the person has taken the permission back.
     public var isStanding: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
     public func stop() {
@@ -51,12 +51,28 @@ public final class InputGuard: @unchecked Sendable {
     }
 
     private func letsPass(_ type: CGEventType, _ event: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout, let tap {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput, let tap {
             CGEvent.tapEnable(tap: tap, enable: true)
             return true
         }
-        guard event.getIntegerValueField(.eventSourceUserID) == Int64(userID) else { return true }
+        // Posting to one login session leaves such an event without content here. Handing it over would post again.
+        guard type != .null, isFromOtherAccount(event) else { return true }
         handOver(event)
         return false
+    }
+
+    private func isFromOtherAccount(_ event: CGEvent) -> Bool {
+        let sender = event.getIntegerValueField(.eventSourceUserID)
+        if sender == Int64(userID) { return true }
+        // An event posted with IOHIDPostEvent only tells the program. One of a real mouse tells neither.
+        let program = pid_t(event.getIntegerValueField(.eventSourceUnixProcessID))
+        return sender == 0 && program != 0 && owner(of: program) == userID
+    }
+
+    private func owner(of program: pid_t) -> uid_t? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, program]
+        return sysctl(&name, 4, &info, &size, nil, 0) == 0 && size > 0 ? info.kp_eproc.e_ucred.cr_uid : nil
     }
 }

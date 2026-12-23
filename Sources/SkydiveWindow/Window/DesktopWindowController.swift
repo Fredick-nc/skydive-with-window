@@ -97,6 +97,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         desktopScreen.isHidden = !isRunning
         statusPane.isHidden = isRunning
         controlItem.isEnabled = isRunning
+        if isRunning { pauseWhileNobodyLooks() }
         showInputMode()
     }
 
@@ -127,8 +128,10 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate, NSToo
         return false
     }
 
-    /// Nobody sees the picture of a minimized or covered window, so it costs nothing then. The agent goes on working.
-    func windowDidChangeOcclusionState(_ notification: Notification) {
+    func windowDidChangeOcclusionState(_ notification: Notification) { pauseWhileNobodyLooks() }
+
+    /// The picture of a minimized or covered window costs nothing. The agent goes on working.
+    private func pauseWhileNobodyLooks() {
         session.screen?.setPaused(!desktopWindow.occlusionState.contains(.visible))
     }
 

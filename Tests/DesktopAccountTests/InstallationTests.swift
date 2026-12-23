@@ -10,8 +10,8 @@ final class InstallationTests: XCTestCase {
     func testTheRelayRunsTheInstalledApp() throws {
         let relay = try propertyList("\(Installation.identifier).relay.plist")
         let arguments = try XCTUnwrap(relay["ProgramArguments"] as? [String])
-        XCTAssertEqual(arguments.first, Installation.app.path + "/Contents/MacOS/SkydiveWindow")
-        XCTAssertEqual(arguments[1], "--relay")
+        // The script adds the user id.
+        XCTAssertEqual(arguments, [Installation.app.path + "/Contents/MacOS/SkydiveWindow", "--relay"])
         XCTAssertEqual(relay["Label"] as? String, "\(Installation.identifier).relay")
     }
 

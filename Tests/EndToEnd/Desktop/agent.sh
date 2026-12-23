@@ -38,7 +38,7 @@ await_desktop() { # until the desktop is there and the app has let its programs 
   local relay="gui/$agent_id/io.github.fredick-nc.skydive-window.relay" start=$SECONDS
   until sudo launchctl print "$relay" 2>/dev/null | grep -q "state = running" && pgrep -u "$agent_id" -x Dock >/dev/null &&
     lsof -a -p "$(pgrep -u "$(id -u)" -x SkydiveWindow)" -U 2>/dev/null | grep -q -- '->'; do
-    [ $((SECONDS - start)) -lt 150 ] || { echo "FAILED  no desktop after $((SECONDS - start)) s"; diagnose; exit 1; }
+    [ $((SECONDS - start)) -lt 300 ] || { echo "FAILED  no desktop after $((SECONDS - start)) s"; diagnose; exit 1; }
     sleep 1
   done
   sleep 2
@@ -48,10 +48,11 @@ await_desktop() { # until the desktop is there and the app has let its programs 
 diagnose() { # what is there, for the log of a failed run
   echo "--- the app and its connections"
   pgrep -lf SkydiveWindow || true
-  lsof -a -p "$(pgrep -u "$(id -u)" -x SkydiveWindow)" -U -i 2>/dev/null || true
+  lsof -a -p "$(pgrep -u "$(id -u)" -x SkydiveWindow)" -i 2>/dev/null || true
   echo "--- the relay"
   sudo launchctl print "gui/$agent_id/io.github.fredick-nc.skydive-window.relay" 2>&1 | grep -E 'state|pid|exit|runs|path|not find' || true
   sudo ls -la "/Library/Application Support/Skydive Window/relay" "/Users/skydive-window/Library/LaunchAgents" || true
-  echo "--- the agent's account: $(pgrep -u "$agent_id" | wc -l) programs, Dock: $(pgrep -u "$agent_id" -x Dock)"
+  echo "--- the agent's programs"
+  ps -o pid,state,etime,comm -u "$agent_id" | tail -15 || true
   screencapture -x /tmp/failed.png && sips -s format jpeg -Z 1000 /tmp/failed.png --out /tmp/failed.jpg >/dev/null 2>&1 && echo "IMG failed $(base64 -i /tmp/failed.jpg | tr -d '\n')" # TEMPORARY
 }

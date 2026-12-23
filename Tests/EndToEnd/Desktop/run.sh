@@ -30,9 +30,12 @@ me move 111 112
 agent move 700 710
 check "the agent moves its own pointer" "$(agent where)" "700 710"
 check "yours stays where it was" "$(me where)" "111 112"
+agent move 720 730 hid
+check "the same through IOHIDPostEvent" "$(agent where)" "720 730"
+check "and yours still stays" "$(me where)" "111 112"
 me move 211 212
 check "your pointer moves" "$(me where)" "211 212"
-check "the agent's stays where it was" "$(agent where)" "700 710"
+check "the agent's stays where it was" "$(agent where)" "720 730"
 
 agent click 400 400
 (for step in $(seq 40); do "$hands" move $((300 + step * 10)) 600; done) &

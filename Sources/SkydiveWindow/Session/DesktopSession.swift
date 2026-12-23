@@ -12,13 +12,17 @@ enum DesktopPhase: Equatable {
     case failed(String)
 }
 
+private enum GuardError: Error {
+    case notAllowed
+}
+
 /// The single owner of the connection to the agent's desktop. The window and the menus read `phase` and call
 /// these actions.
 @MainActor
 final class DesktopSession: ObservableObject {
     private static let checkInterval = Duration.seconds(1)
     /// The first login of a new account takes macOS a while.
-    private static let startLimit = Duration.seconds(180)
+    private static let startLimit = Duration.seconds(300)
 
     @Published private(set) var phase = DesktopPhase.off
     private(set) var screen: ScreenConnection?
@@ -26,6 +30,7 @@ final class DesktopSession: ObservableObject {
 
     private var inputGuard: InputGuard?
     private var link: InputLink?
+    private var isAside = false
     /// Keeps App Nap from slowing the hand-over down while the window is minimized or covered.
     private var activity: NSObjectProtocol?
 
@@ -72,18 +77,24 @@ final class DesktopSession: ObservableObject {
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "The agent is working")
         do {
             let screen = try await Task.detached { try ScreenConnection(account: AgentAccount.name, password: password) }.value
+            guard phase == .starting else { return screen.close() }
+
+            let link = InputLink(path: Installation.relaySocket, relayUserID: userID)
+            let inputGuard = InputGuard(against: userID) { link.send($0) }
+            guard inputGuard.start() else { throw GuardError.notAllowed }
+            self.link = link
+            self.inputGuard = inputGuard
+            try await open(link)
+
+            // Not before: asked for pictures while the agent is still being logged in, macOS hangs up.
             self.screen = screen
             screen.start(
                 onChange: { [weak self] in DispatchQueue.main.async { self?.onPictureChange?() } },
                 onEnd: { [weak self] error in Task { @MainActor in await self?.ended(screen, error) } })
-
-            let link = InputLink(path: Installation.relaySocket, relayUserID: userID)
-            let inputGuard = InputGuard(against: userID) { link.send($0) }
-            guard inputGuard.start() else { throw SetupError.failed(L("The app is no longer allowed to use Accessibility.")) }
-            self.link = link
-            self.inputGuard = inputGuard
-            try await open(link)
             phase = .running
+            watch(inputGuard)
+        } catch is CancellationError {
+            // Whoever ended it has said why in `phase`.
         } catch {
             await disconnect()
             phase = .failed(describe(error))
@@ -93,13 +104,40 @@ final class DesktopSession: ObservableObject {
     /// The relay is among the first programs of the agent's login session, but the session has to be there first.
     private func open(_ link: InputLink) async throws {
         let deadline = ContinuousClock.now + Self.startLimit
-        while true {
+        // Once the connection has been given up, opening the link would let the agent go on without a guard.
+        while self.link === link {
             do {
                 return try link.open { [weak self] in Task { @MainActor in await self?.ended(link, LinkError.closed) } }
             } catch LinkError.notListening where ContinuousClock.now < deadline {
                 try await Task.sleep(for: Self.checkInterval)
             }
         }
+        throw CancellationError()
+    }
+
+    /// Nothing tells the app when the person withdraws the permission.
+    private func watch(_ inputGuard: InputGuard) {
+        Task {
+            while self.inputGuard === inputGuard {
+                guard inputGuard.isStanding else { return await ended(inputGuard, GuardError.notAllowed) }
+                try? await Task.sleep(for: Self.checkInterval)
+            }
+        }
+    }
+
+    /// For the time another person is at the Mac's own screen: the agent's events would reach them, because the
+    /// guard only stands in this login session.
+    func stepAside() async {
+        guard phase == .running || phase == .starting else { return }
+        isAside = true
+        phase = .off
+        await disconnect()
+    }
+
+    func comeBack() async {
+        guard isAside else { return }
+        isAside = false
+        await powerOn()
     }
 
     /// Ends the agent's login session. Its programs are closed.
@@ -123,7 +161,7 @@ final class DesktopSession: ObservableObject {
     }
 
     private func ended(_ connection: AnyObject, _ error: Error) async {
-        guard connection === screen || connection === link else { return }
+        guard connection === screen || connection === link || connection === inputGuard else { return }
         await disconnect()
         phase = .failed(describe(error))
     }
@@ -132,6 +170,7 @@ final class DesktopSession: ObservableObject {
 
     private func describe(_ error: Error) -> String {
         switch error {
+        case GuardError.notAllowed: L("The app is no longer allowed to use Accessibility.")
         case LinkError.notListening: L("The agent's desktop does not answer.")
         case LinkError.screenNotShared: L("macOS does not share the screen. Turn Screen Sharing off and on again in System Settings.")
         case LinkError.accessDenied: L("The agent's account may not use Screen Sharing.")

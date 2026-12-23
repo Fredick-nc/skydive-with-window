@@ -35,7 +35,7 @@ install -d -m 755 -o "$account" "$support/relay"
 as_agent mkdir -p "$home/Library/LaunchAgents"
 relay="$home/Library/LaunchAgents/$id.relay.plist"
 cp "$here/$id.relay.plist" "$relay"
-plutil -replace ProgramArguments.2 -string "$owner" "$relay"
+plutil -insert ProgramArguments -string "$owner" -append "$relay"
 chown "$account" "$relay"
 
 # --- The shared folder, where files of either account belong to both
