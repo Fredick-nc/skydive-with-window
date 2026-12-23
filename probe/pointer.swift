@@ -28,23 +28,39 @@ if a[1] == "app" {
     first.submenu = items; bar.addItem(first); app.mainMenu = bar
     let w = NSWindow(contentRect: NSRect(x: 300, y: NSScreen.main!.frame.height - 700, width: 900, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
     w.contentView = Page(); w.acceptsMouseMovedEvents = true; w.makeKeyAndOrderFront(nil); app.activate(ignoringOtherApps: true)
+    Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").forEach { say("   app: SETTINGS opened"); $0.forceTerminate() }
+        if !app.isActive { app.activate(ignoringOtherApps: true) }
+    }
     withExtendedLifetime(menu) { app.run() }
 }
-let mode = a[2], udp = socket(AF_INET, SOCK_DGRAM, 0)
+let mode = a[2], count = Int(a[3])!, udp = socket(AF_INET, SOCK_DGRAM, 0)
 var client = sockaddr_in(); client.sin_family = sa_family_t(AF_INET); client.sin_port = in_port_t(5999).bigEndian; client.sin_addr.s_addr = inet_addr("127.0.0.1")
 func tell(_ s: String) { _ = withUnsafePointer(to: &client) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(udp, s, s.utf8.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } }
+typealias Legacy = @convention(c) (CGPoint, UInt32, UInt32, UInt32) -> Int32
+let legacy = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGPostMouseEvent").map { unsafeBitCast($0, to: Legacy.self) }
+var isHeld = false
 func post(_ t: CGEventType, _ p: CGPoint) {
-    CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cgSessionEventTap)
-    if mode == "remote", t == .mouseMoved || t == .leftMouseUp { tell("\(Int(p.x)) \(Int(p.y))") }
-    if mode == "again", t == .leftMouseUp { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cgSessionEventTap) }
+    if t == .leftMouseDown { isHeld = true }; if t == .leftMouseUp { isHeld = false }
+    if mode == "screen" { tell("\(Int(p.x)) \(Int(p.y)) \(isHeld ? 1 : 0)"); return }
+    if mode == "legacy" { _ = legacy?(p, 1, 1, isHeld ? 1 : 0); return }
+    let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)
+    // What the agent itself does. Here nobody hands it over, so it also moves the person's pointer.
+    if mode.hasPrefix("both") { e?.post(tap: .cghidEventTap); usleep(1500) }
+    e?.post(tap: mode == "annotated" ? .cgAnnotatedSessionEventTap : .cgSessionEventTap)
+    if mode.hasSuffix("again"), t != .mouseMoved, t != .leftMouseDragged {
+        CGEvent(mouseEventSource: nil, mouseType: isHeld ? .leftMouseDragged : .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cgSessionEventTap)
+    }
 }
-func move(_ from: CGPoint, _ to: CGPoint, _ t: CGEventType = .mouseMoved) { for i in 1...20 { let k = Double(i) / 20; post(t, CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)); usleep(16_000) } }
-func click(_ p: CGPoint) { post(.leftMouseDown, p); say("down \(at())"); usleep(60_000); say("held \(at())"); post(.leftMouseUp, p); for ms in [0, 20, 100, 400] as [UInt32] { usleep(ms * 1000); say("up +\(ms) \(at())") } }
-let p1 = CGPoint(x: 400, y: 420), p2 = CGPoint(x: 1000, y: 500), title = CGPoint(x: 66, y: 12), item = CGPoint(x: 80, y: 64)
+func move(_ from: CGPoint, _ to: CGPoint, _ n: Int = 12) { for i in 1...n { let k = Double(i) / Double(n); post(.mouseMoved, CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)); usleep(16_000) } }
+func click(_ p: CGPoint) { post(.leftMouseDown, p); usleep(50_000); post(.leftMouseUp, p) }
+let start = CGPoint(x: 700, y: 500), title = CGPoint(x: 66, y: 12), item = CGPoint(x: 80, y: 64)
 say("=== \(mode), starts at \(at())")
-move(CGPoint(x: 900, y: 600), p1); usleep(300_000); say("moved to 400,420: \(at())"); sleep(1); say("a second later: \(at())")
-click(p1); tell("save \(mode)-clicked"); usleep(300_000)
-move(p1, p2); usleep(300_000); say("moved to 1000,500: \(at())")
-say("--- drag to 600,450"); post(.leftMouseDown, p2); move(p2, CGPoint(x: 600, y: 450), .leftMouseDragged); say("dragged \(at())"); post(.leftMouseUp, CGPoint(x: 600, y: 450)); usleep(300_000); say("dropped \(at())")
-say("--- menu"); move(CGPoint(x: 600, y: 450), title); click(title); usleep(500_000); say("menu open? \(at())"); tell("save \(mode)-menu"); usleep(300_000)
-move(title, item); usleep(300_000); tell("save \(mode)-item"); usleep(300_000); click(item); usleep(500_000)
+if mode == "legacy", legacy == nil { say("not there"); exit(0) }
+var after: [String] = []
+for n in 1...count {
+    move(CGPoint(x: 800, y: 600), start); click(start); usleep(200_000); after.append(at())
+    move(start, title); click(title); usleep(400_000); move(title, item, 6); usleep(150_000); if n <= 3 { tell("save \(mode)-\(n)") }; usleep(100_000); click(item); usleep(900_000)
+    for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cgSessionEventTap) }; usleep(200_000)
+}
+say("after a click: \(after)")

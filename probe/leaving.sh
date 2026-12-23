@@ -2,9 +2,9 @@
 # Temporary: why does the test not find the dialog of "Turn Off…" on macOS 26?
 set -uo pipefail
 cd "$(dirname "$0")/.."; here=Tests/EndToEnd
-$here/prepare.sh >/dev/null 2>&1; source $here/helpers.sh
+swiftc -O -o "/Users/Shared/Skydive Shared/hands" $here/hands.swift 2>/dev/null; source $here/helpers.sh # after path.sh
 shot() { screencapture -x /tmp/$1.png; sips -s format jpeg -Z 1400 /tmp/$1.png --out /tmp/$1.jpg >/dev/null 2>&1; echo "IMG $1 $(base64 -i /tmp/$1.jpg | tr -d '\n')"; }
-open "/Applications/Skydive Window.app"; await_desktop; sleep 5
+sleep 2
 in_app() { osascript -e "tell application \"System Events\" to tell process \"Skydive Window\" to $1" 2>&1; }
 look() { echo "$1: windows [$(in_app 'get name of windows')] front [$(in_app 'get frontmost')] buttons [$(in_app 'get name of buttons of window 1')] own window [$(me window)]"; shot $1; }
 look start

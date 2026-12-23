@@ -1,4 +1,4 @@
-// Temporary: a Screen Sharing client that also moves the real pointer, told so on UDP port 5999 ("X Y" or "save NAME").
+// Temporary: a Screen Sharing client that also moves the real pointer, told so on UDP port 5999 ("X Y BUTTONS" or "save NAME").
 // client PASSWORD SECONDS PICTURE ENCODING...   compiled together with Sources/DesktopLink
 import AppKit
 
@@ -39,7 +39,7 @@ import AppKit
                 let n = recv(u, &buffer, 200, 0); guard n > 0 else { continue }
                 let words = String(decoding: buffer[0..<n], as: UTF8.self).split(separator: " ").map(String.init)
                 if words[0] == "save" { save(words[1]); say("saved \(words[1]), pointer messages: \(told)"); continue }
-                told += 1; var m = Data([5, 0]); for w in words { m.append(bigEndian: UInt16(w)!) }
+                told += 1; var m = Data([5, UInt8(words[2])!]); for w in words.prefix(2) { m.append(bigEndian: UInt16(w)!) }
                 try? socket.write(m)
             }
         }
