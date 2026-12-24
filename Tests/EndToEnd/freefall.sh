@@ -12,7 +12,14 @@ python3 -m venv "$freefall/python"
 # The pinned version has to be compiled on an Intel Mac, which takes longer than everything else together.
 sed -i '' 's/"cryptography==[^"]*"/"cryptography"/' "$freefall/pyproject.toml"
 "$freefall/python/bin/pip" install -q --only-binary cryptography "$freefall" &
-FREEFALL_CONFIG=debug "$freefall/app/scripts/bundle.sh" >"$freefall/build.log" 2>&1 || { tail -30 "$freefall/build.log"; exit 1; }
+# CI keeps what has been compiled, see ci.yml.
+kept="$HOME/freefall-build"
+if [ -d "$kept" ]; then
+  cp -R "$kept" "$freefall/app/build"
+else
+  FREEFALL_CONFIG=debug "$freefall/app/scripts/bundle.sh" >"$freefall/build.log" 2>&1 || { tail -30 "$freefall/build.log"; exit 1; }
+  cp -R "$freefall/app/build" "$kept"
+fi
 wait $!
 
 client="$freefall/app/build/freefall-client"
