@@ -17,14 +17,16 @@ check "the agent is logged out" "$(pgrep -u "$agent_id" -x Dock || echo out)" ou
 check "and the app still runs" "$(pgrep -u "$(id -u)" -x SkydiveWindow >/dev/null && echo yes)" yes
 
 echo "--- Remove"
-osascript -e 'quit app "Skydive Window"'
-app="/Applications/Skydive Window.app"
-sudo /bin/sh "$app/Contents/Resources/remove-desktop.sh" skydive-window
+echo no | npm_command uninstall >/dev/null
+check "nothing happens without a yes" "$(id -u skydive-window)" "$agent_id"
+echo yes | npm_command uninstall
 check "the account is gone" "$(id -u skydive-window 2>/dev/null || echo gone)" gone
 check "with its files" "$(sudo ls /Users/skydive-window 2>/dev/null || echo gone)" gone
-check "and what was installed for it" "$(ls "/Library/Application Support/Skydive Window" "/Library/LaunchDaemons/io.github.fredick-nc.skydive-window.firewall.plist" 2>/dev/null || echo gone)" gone
+check "and its password" "$(security find-generic-password -a skydive-window 2>/dev/null || echo gone)" gone
+check "and what was installed for it" "$(ls -d "/Applications/Skydive Window.app" "/Library/Application Support/Skydive Window" "/Library/LaunchDaemons/io.github.fredick-nc.skydive-window.firewall.plist" 2>/dev/null || echo gone)" gone
 check "the firewall rules too" "$(sudo pfctl -a com.apple/skydive-window -s rules 2>/dev/null | wc -l | tr -d ' ')" 0
-switched_off() { sudo plutil -p "/var/db/com.apple.xpc.launchd/disabled.$agent_id.plist" | grep -E '=> (1|true)' | grep -cFf "$app/Contents/Resources/not-needed.txt" || true; }
+not_needed="$(dirname "$0")/../../Resources/Setup/not-needed.txt"
+switched_off() { sudo plutil -p "/var/db/com.apple.xpc.launchd/disabled.$agent_id.plist" | grep -E '=> (1|true)' | grep -cFf "$not_needed" || true; }
 for _ in $(seq 90); do [ "$(switched_off)" = 0 ] && break; sleep 1; done # macOS writes it down one by one
 check "nothing stays switched off for the next account" "$(switched_off)" 0
 check "the shared folder stays" "$(ls -d "$shared")" "$shared"

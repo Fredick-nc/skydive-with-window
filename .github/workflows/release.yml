@@ -4,8 +4,8 @@ name: Release
 # with Apple silicon, which most people have. When GitHub has none free, retry.yml gets in line again.
 on:
   push:
-    branches: [main]
-    paths: [Resources/Info.plist]
+    branches: [main, 'claude/**'] # TEMPORARY
+    paths: [Resources/Info.plist, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:

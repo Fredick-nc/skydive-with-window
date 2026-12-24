@@ -7,6 +7,7 @@ hands="$shared/hands"
 
 me() { "$hands" "$@"; sleep 0.3; }
 agent() { as_agent "$hands" "$@"; }
+npm_command() { node "$(dirname "${BASH_SOURCE[0]}")/../../npm/bin/skydive-window.js" "$@"; }
 
 failures=0
 check() { # check <what> <actual> <expected>

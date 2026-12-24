@@ -1,11 +1,13 @@
 #!/bin/bash
-# What someone gets who installs the package: an app for both kinds of Mac that macOS opens, and that updates itself.
+# What someone gets who installs the package: a command that installs, opens, updates and removes the app.
 #
-# usage: install.sh    (after "make npm", on a Mac without the app)
+# usage: install.sh    (after "make npm")
 set -euo pipefail
+[ "${GITHUB_ACTIONS:-}" = true ] || { echo "This removes the app and grants permissions behind macOS's back. For CI only."; exit 1; }
 cd "$(dirname "$0")/../.."
 
 app="/Applications/Skydive Window.app"
+id=io.github.fredick-nc.skydive-window
 program="$app/Contents/MacOS/SkydiveWindow"
 failures=0
 check() { # check <what> <actual> <expected>
@@ -16,6 +18,8 @@ running() { for _ in $(seq 40); do pgrep -x SkydiveWindow && return; sleep 0.5; 
 npm install -g ./build/skydive-window.tgz # without "./" npm takes it for a repository on GitHub
 version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
 check "it knows its version" "$(skydive-window --version)" "$version"
+
+check "and that nothing is set up" "$(skydive-window status | tail -1)" "Desktop: not set up yet"
 
 skydive-window
 first="$(running)"
@@ -29,10 +33,21 @@ for script in create-desktop remove-desktop; do sh -n "$app/Contents/Resources/$
 skydive-window
 check "the second time it only opens it" "$(running)" "$first"
 
+permissions="/Library/Application Support/com.apple.TCC/TCC.db"
+allowed() { sudo sqlite3 "$permissions" "select count(*) from access where service = 'kTCCServiceAccessibility' and client = '$id' and auth_value = 2"; }
+sudo sqlite3 "$permissions" "insert or replace into access
+  (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags)
+  values ('kTCCServiceAccessibility', '$id', 0, 2, 4, 1, 'UNUSED', 0)"
+check "the person allows it to use Accessibility" "$(allowed)" 1
 echo "an older version" >>"$program"
 skydive-window
 check "another version is replaced" "$(codesign --verify --strict "$app" 2>&1)" ""
 check "and started anew" "$([ "$(running)" != "$first" ] && echo yes)" yes
+check "with no permission left over from the old one" "$(allowed)" 0
 
-osascript -e 'quit app "Skydive Window"'
+skydive-window quit
+check "it quits" "$(pgrep -x SkydiveWindow || echo closed)" closed
+skydive-window uninstall
+check "and leaves" "$(ls -d "$app" 2>/dev/null || echo gone)" gone
+
 [ $failures = 0 ] || exit 1

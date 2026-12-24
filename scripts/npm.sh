@@ -7,7 +7,8 @@ scripts/bundle.sh arm64 x86_64
 package=build/npm
 rm -rf "$package"
 mkdir -p "$package"
-cp npm/package.json npm/skydive-window.js README.md LICENSE "$package/"
+cp -R npm/ "$package/"
+cp README.md LICENSE "$package/"
 cp -R "build/Skydive Window.app" "$package/"
 
 version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"

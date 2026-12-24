@@ -22,6 +22,7 @@ as_agent_in_background note "$hands" note "$note"
 sleep 3
 look_away
 
+check "the command says so" "$(npm_command status | tail -1)" "Desktop: running"
 check "no widgets and no Siri on that desktop" "$(pgrep -l -U "$agent_id" -x 'chronod|assistantd' || true)" ""
 
 echo "--- Side by side"
@@ -73,6 +74,7 @@ osascript -e 'quit app "Skydive Window"'
 sleep 1
 check "without the app the agent's programs are stopped" "$(state_of note)" T
 check_note "but not closed" "你好 Skydive works on!"
+check "the command says so too" "$(npm_command status | tail -1)" "Desktop: paused until the window is open"
 relay() { pgrep -U "$agent_id" -x SkydiveWindow; }
 before="$(relay)"
 ditto "/Applications/Skydive Window.app" "$TMPDIR/update.app"

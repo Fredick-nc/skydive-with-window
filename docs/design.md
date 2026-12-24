@@ -111,7 +111,9 @@ Sources/
     ├── Window/         窗口、画面、智能体的指针、状态页
     └── Menus/          菜单与对话框
 Resources/Setup/      以管理员身份运行一次的脚本,以及它安装的文件
-npm/                  npm 安装包:把 App 放进「应用程序」并打开的命令
+npm/                  npm 安装包:`skydive-window` 命令
+├── bin/                命令本身:打开、状态、退出、卸载
+└── lib/                App(安装、更新、打开、退出)和智能体的桌面(状态、删除)
 scripts/              编译 App,打成 npm 安装包
 ```
 
@@ -120,6 +122,8 @@ scripts/              编译 App,打成 npm 安装包
 ## 安装和更新
 
 npm 安装包里是编译好的 App,同时支持 Apple 芯片和 Intel。App 必须在「应用程序」文件夹里,智能体的账户才能运行同一个程序作为中转,所以 `skydive-window` 命令在打开之前先比较两处的程序,不同就换掉。
+
+命令以外仍然需要一个 App,因为 macOS 把「辅助功能」授权给有签名的 App,窗口也要由它显示。但使用的人不必关心它在哪里。
 
 App 没有 Apple 开发者签名。macOS 只拦截浏览器等程序下载并做了标记的 App,npm 不做这种标记,所以能直接打开。
 
@@ -139,8 +143,8 @@ App 没有 Apple 开发者签名。macOS 只拦截浏览器等程序下载并做
 | App 退出或崩溃后,智能体的程序立刻暂停,回来后继续 | CI | `separation.sh` |
 | 屏幕共享只有本机能连 | CI | `separation.sh` |
 | 真实的智能体:Freefall 0.3.0 的 Drive 模式 | CI | `freefall.sh` |
-| 关闭桌面,删除账户,不留痕迹 | CI | `leaving.sh` |
-| 用 npm 安装、打开、更新 | CI 用 Intel Mac,每次发布前再用 Apple 芯片 | `install.sh` |
+| 关闭桌面,用 `skydive-window uninstall` 删除全部,不留痕迹 | CI | `leaving.sh` |
+| 用 npm 安装,用命令打开、更新、退出、卸载 | CI 用 Intel Mac,每次发布前再用 Apple 芯片 | `install.sh` |
 | 更新之后两边都运行新的程序 | CI | `separation.sh` |
 | 你在密码框里输入时,两边仍然隔离 | 做过一次实验 | 不在 CI 里 |
 | 智能体用菜单:打开,移到菜单项,点击 | 做过一次测量:macOS 15 上 10 次全部成功;macOS 26 上 120 次里有 9 次没选中,大多是菜单先合上了,在你的桌面上是 60 次里 1 次。GitHub 的虚拟 Mac 在 macOS 26 上有系统组件反复崩溃,真机上未验证 | 不在 CI 里 |
