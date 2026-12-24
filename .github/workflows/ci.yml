@@ -44,7 +44,7 @@ jobs:
       - run: make install
       - run: Tests/EndToEnd/prepare.sh
       - run: Tests/EndToEnd/separation.sh
-      - uses: actions/cache@v6
+      - uses: actions/cache@v6 # compiling Freefall takes a slow Mac longer than all the tests
         with:
           path: ~/freefall-build
           key: freefall-${{ matrix.os }}-${{ hashFiles('Tests/EndToEnd/freefall.sh') }}
